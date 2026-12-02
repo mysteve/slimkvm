@@ -91,7 +91,19 @@ slimkvm/
 
 ---
 
-## 快速上手与本地构建
+## 快速上手与下载
+
+### 直接下载成品（推荐）
+
+前往右侧 **[Releases 页面](https://github.com/mysteve/slimkvm/releases)** 即可直接下载 Windows 64 位预编译成品，无需安装开发环境：
+
+- `SlimKVM-vX.Y.Z-win64-setup.exe`：桌面端标准安装程序（带开始菜单与卸载项，推荐）
+- `SlimKVM-vX.Y.Z-win64-portable.exe`：桌面端绿色单文件（双击即用）
+- `SlimKVM-Lite-vX.Y.Z-win64.exe`：极简独立版（~350 KB 零 CRT 依赖）
+
+---
+
+## 本地构建指南
 
 ### 环境要求
 

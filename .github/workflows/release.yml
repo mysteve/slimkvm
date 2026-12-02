@@ -1,0 +1,148 @@
+name: SlimKVM Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+      prerelease:
+        description: "Mark as pre-release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows Binaries & Publish Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            "${{ inputs.tag }}"
+          } else {
+            "${{ github.ref_name }}"
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+') {
+            Write-Error "Release tag must start with vMAJOR.MINOR.PATCH (got '$tag')"
+            exit 1
+          }
+          $version = $tag.TrimStart('v')
+          $baseVer = ($version -split '-')[0]
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "base_version=$baseVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+          # Sync version into tauri.conf.json so NSIS installer metadata matches the tag
+          $confPath = "apps/desktop/src-tauri/tauri.conf.json"
+          $conf = Get-Content -Raw $confPath | ConvertFrom-Json
+          $conf.version = $baseVer
+          $conf | ConvertTo-Json -Depth 10 | Set-Content -Path $confPath -Encoding UTF8
+          Write-Host "Prepared release $tag (Tauri version: $baseVer)"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Run Rust core tests
+        working-directory: crates/slimkvm-core
+        run: cargo test -- --nocapture
+
+      - name: Build Lite zero-CRT standalone binary & enforce size gate
+        shell: pwsh
+        run: .\scripts\check_size.ps1 -WarnLimitBytes 358400 -HardLimitBytes 524288
+
+      - name: Install desktop frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build Tauri v2 desktop portable exe & NSIS installer
+        working-directory: apps/desktop
+        run: npx tauri build --bundles nsis
+
+      - name: Assemble release artifacts & SHA-256 checksums
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $out = "release-assets"
+          New-Item -ItemType Directory -Force $out | Out-Null
+
+          $portableSrc = "apps/desktop/src-tauri/target/release/slimkvm-desktop.exe"
+          $setupSrc = Get-ChildItem "apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          $liteSrc = "crates/slimkvm-core/target/release/slimkvm.exe"
+
+          if (-not (Test-Path $portableSrc)) { throw "Missing portable desktop exe: $portableSrc" }
+          if (-not $setupSrc) { throw "Missing NSIS setup exe" }
+          if (-not (Test-Path $liteSrc)) { throw "Missing lite standalone exe: $liteSrc" }
+
+          Copy-Item $setupSrc.FullName "$out/SlimKVM-v$ver-win64-setup.exe"
+          Copy-Item $portableSrc "$out/SlimKVM-v$ver-win64-portable.exe"
+          Copy-Item $liteSrc "$out/SlimKVM-Lite-v$ver-win64.exe"
+
+          $hashes = Get-ChildItem $out -File | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          }
+          $hashes | Set-Content -Path "$out/SHA256SUMS.txt" -Encoding ASCII
+
+          Write-Host "=== Release Assets ==="
+          Get-ChildItem $out | ForEach-Object {
+            Write-Host ("{0,-42} {1,10:N0} bytes" -f $_.Name, $_.Length)
+          }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $ver = "${{ steps.ver.outputs.version }}"
+          $isPre = ("${{ inputs.prerelease }}" -eq "true") -or ($tag -match '-')
+
+          @"
+          ## SlimKVM $tag (Windows x64)
+
+          ### 下载选择建议
+          | 文件 | 说明 | 推荐人群 |
+          | --- | --- | --- |
+          | ``SlimKVM-v$ver-win64-setup.exe`` | **桌面端标准安装程序（Tauri v2 + NSIS）**，自动创建开始菜单快捷方式与卸载项 | 日常安装使用（推荐） |
+          | ``SlimKVM-v$ver-win64-portable.exe`` | **桌面端绿色单文件（Tauri v2）**，下载双击即用；同目录新建空 ``portable.ini`` 即为便携模式 | 免安装 / U 盘便携 |
+          | ``SlimKVM-Lite-v$ver-win64.exe`` | **极简独立版（Rust 零 CRT，~350 KB）**，内置单文件 Web 控制面板 | 极致精简环境 |
+          | ``SHA256SUMS.txt`` | 以上全部可执行文件的 SHA-256 校验值 | 完整性校验 |
+
+          ### 运行要求
+          - Windows 10 / 11（64 位，系统自带 Microsoft Edge WebView2 运行时）
+          "@ | Set-Content -Path "release-notes.md" -Encoding UTF8
+
+          $exists = $false
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { $exists = $true }
+
+          $files = (Get-ChildItem "release-assets" -File).FullName
+          if ($exists) {
+            gh release upload $tag $files --clobber
+            gh release edit $tag --title "SlimKVM $tag" --notes-file "release-notes.md"
+          } else {
+            $argsList = @("release", "create", $tag) + $files + @("--title", "SlimKVM $tag", "--notes-file", "release-notes.md")
+            if ($isPre) { $argsList += "--prerelease" }
+            if ("${{ github.event_name }}" -eq "workflow_dispatch") { $argsList += @("--target", "${{ github.sha }}") }
+            & gh @argsList
+          }

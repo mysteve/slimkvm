@@ -310,6 +310,14 @@ impl Config {
     pub fn save(&self) {
         fs::ensure_dir_all(&self.config_dir);
         let ini = &self.ini_path;
+        // Write UTF-16 LE BOM so WritePrivateProfileStringW preserves Unicode
+        // (e.g. CJK hostnames) regardless of the host Windows ANSI codepage.
+        let has_utf16_bom = fs::read_file_all(ini)
+            .map(|b| b.len() >= 2 && b[0] == 0xFF && b[1] == 0xFE)
+            .unwrap_or(false);
+        if !has_utf16_bom {
+            let _ = fs::write_file_all(ini, &[0xFF, 0xFE]);
+        }
         ini_write_str(ini, "general", "name", &self.local_name);
         ini_write_u64(ini, "general", "ctrl_port", self.ctrl_port as u64);
         ini_write_u64(ini, "general", "data_port", self.data_port as u64);
