@@ -90,6 +90,7 @@ slimkvm/
 ├── scripts/
 │   └── check_size.ps1             # 极简独立版体积与零 CRT 依赖检查脚本
 ├── .gitignore
+├── AGENTS.md                      # AI Agent 与协作者工程开发与发布规范
 └── README.md
 ```
 

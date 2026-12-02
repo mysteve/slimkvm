@@ -7,9 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0)"
+        description: "Release tag (e.g. v0.1.1)"
         required: true
-        default: "v0.1.0"
+        default: "v0.1.1"
+      summary:
+        description: "本次发布的简明功能说明（可选，会置顶展示）"
+        required: false
+        default: ""
       prerelease:
         description: "Mark as pre-release"
         type: boolean
@@ -25,6 +29,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve release version
         id: ver
@@ -117,25 +123,118 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_SUMMARY: ${{ inputs.summary }}
         run: |
           $tag = "${{ steps.ver.outputs.tag }}"
           $ver = "${{ steps.ver.outputs.version }}"
           $isPre = ("${{ inputs.prerelease }}" -eq "true") -or ($tag -match '-')
 
-          @"
-          ## SlimKVM $tag (Windows x64)
+          # 1. Optional manual release summary (from workflow_dispatch input or annotated tag message)
+          $customSummary = ""
+          if ($env:INPUT_SUMMARY -and $env:INPUT_SUMMARY.Trim().Length -gt 0) {
+            $customSummary = $env:INPUT_SUMMARY.Trim()
+          } else {
+            $tagMsg = (git tag -l --format="%(contents)" $tag | Out-String).Trim()
+            if ($tagMsg -and ($tagMsg -ne "SlimKVM $tag") -and ($tagMsg -ne $tag)) {
+              $customSummary = $tagMsg
+            }
+          }
 
-          ### 下载选择建议
-          | 文件 | 说明 | 推荐人群 |
-          | --- | --- | --- |
-          | ``SlimKVM-v$ver-win64-setup.exe`` | **桌面端标准安装程序（Tauri v2 + NSIS）**，自动创建开始菜单快捷方式与卸载项 | 日常安装使用（推荐） |
-          | ``SlimKVM-v$ver-win64-portable.exe`` | **桌面端绿色单文件（Tauri v2）**，下载双击即用；同目录新建空 ``portable.ini`` 即为便携模式 | 免安装 / U 盘便携 |
-          | ``SlimKVM-Lite-v$ver-win64.exe`` | **极简独立版（Rust 零 CRT，~350 KB）**，内置单文件 Web 控制面板 | 极致精简环境 |
-          | ``SHA256SUMS.txt`` | 以上全部可执行文件的 SHA-256 校验值 | 完整性校验 |
+          # 2. Auto-categorized concise feature changelog since previous v* tag
+          $prevTag = git tag --list "v*" --sort=-version:refname | Where-Object { $_ -ne $tag } | Select-Object -First 1
+          $range = if ($prevTag) { "$prevTag..HEAD" } else { "HEAD" }
+          $rawCommits = git log $range --no-merges --pretty=format:"%h|%s"
 
-          ### 运行要求
-          - Windows 10 / 11（64 位，系统自带 Microsoft Edge WebView2 运行时）
-          "@ | Set-Content -Path "release-notes.md" -Encoding UTF8
+          $feats = [System.Collections.Generic.List[string]]::new()
+          $fixes = [System.Collections.Generic.List[string]]::new()
+          $perfs = [System.Collections.Generic.List[string]]::new()
+          $docs  = [System.Collections.Generic.List[string]]::new()
+          $other = [System.Collections.Generic.List[string]]::new()
+
+          foreach ($line in $rawCommits) {
+            if (-not $line -or -not $line.Contains('|')) { continue }
+            $parts = $line -split '\|', 2
+            $sha = $parts[0].Trim()
+            $subj = $parts[1].Trim()
+            if ($subj -match '^feat(\([^)]+\))?:\s*(.+)$') {
+              $feats.Add("- $($Matches[2]) (``$sha``)")
+            } elseif ($subj -match '^fix(\([^)]+\))?:\s*(.+)$') {
+              $fixes.Add("- $($Matches[2]) (``$sha``)")
+            } elseif ($subj -match '^(perf|refactor|style)(\([^)]+\))?:\s*(.+)$') {
+              $perfs.Add("- $($Matches[3]) (``$sha``)")
+            } elseif ($subj -match '^(docs|ci|build|chore)(\([^)]+\))?:\s*(.+)$') {
+              $docs.Add("- $($Matches[3]) (``$sha``)")
+            } else {
+              $other.Add("- $subj (``$sha``)")
+            }
+          }
+
+          $notesLines = [System.Collections.Generic.List[string]]::new()
+          $notesLines.Add("## SlimKVM $tag (Windows x64)")
+          $notesLines.Add("")
+
+          if ($customSummary) {
+            $notesLines.Add("### 本次发布摘要")
+            $notesLines.Add($customSummary)
+            $notesLines.Add("")
+          }
+
+          $notesLines.Add("### 本次更新内容")
+          $hasSection = $false
+          if ($feats.Count -gt 0) {
+            $notesLines.Add("**新增功能**")
+            $feats | ForEach-Object { $notesLines.Add($_) }
+            $notesLines.Add("")
+            $hasSection = $true
+          }
+          if ($fixes.Count -gt 0) {
+            $notesLines.Add("**问题修复**")
+            $fixes | ForEach-Object { $notesLines.Add($_) }
+            $notesLines.Add("")
+            $hasSection = $true
+          }
+          if ($perfs.Count -gt 0) {
+            $notesLines.Add("**优化与重构**")
+            $perfs | ForEach-Object { $notesLines.Add($_) }
+            $notesLines.Add("")
+            $hasSection = $true
+          }
+          if ($docs.Count -gt 0) {
+            $notesLines.Add("**文档与工程构建**")
+            $docs | ForEach-Object { $notesLines.Add($_) }
+            $notesLines.Add("")
+            $hasSection = $true
+          }
+          if ($other.Count -gt 0) {
+            $notesLines.Add("**其他变更**")
+            $other | ForEach-Object { $notesLines.Add($_) }
+            $notesLines.Add("")
+            $hasSection = $true
+          }
+          if (-not $hasSection) {
+            $notesLines.Add("- 常规维护与构建更新")
+            $notesLines.Add("")
+          }
+
+          if ($prevTag) {
+            $notesLines.Add("**完整变更对比**：https://github.com/${{ github.repository }}/compare/$prevTag...$tag")
+            $notesLines.Add("")
+          }
+
+          $notesLines.Add("### 下载选择建议")
+          $notesLines.Add("| 文件 | 说明 | 推荐人群 |")
+          $notesLines.Add("| --- | --- | --- |")
+          $notesLines.Add("| ``SlimKVM-v$ver-win64-setup.exe`` | **桌面端标准安装程序（Tauri v2 + NSIS）**，自动创建开始菜单快捷方式与卸载项 | 日常安装使用（推荐） |")
+          $notesLines.Add("| ``SlimKVM-v$ver-win64-portable.exe`` | **桌面端绿色单文件（Tauri v2）**，下载双击即用；同目录新建空 ``portable.ini`` 即为便携模式 | 免安装 / U 盘便携 |")
+          $notesLines.Add("| ``SlimKVM-Lite-v$ver-win64.exe`` | **极简独立版（Rust 零 CRT，~350 KB）**，内置单文件 Web 控制面板 | 极致精简环境 |")
+          $notesLines.Add("| ``SHA256SUMS.txt`` | 以上全部可执行文件的 SHA-256 校验值 | 完整性校验 |")
+          $notesLines.Add("")
+          $notesLines.Add("### 运行要求")
+          $notesLines.Add("- Windows 10 / 11（64 位，系统自带 Microsoft Edge WebView2 运行时）")
+
+          $notesLines | Set-Content -Path "release-notes.md" -Encoding UTF8
+          Write-Host "=== Generated Release Notes ==="
+          Get-Content "release-notes.md"
 
           $exists = $false
           gh release view $tag 2>$null
