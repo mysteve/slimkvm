@@ -1795,6 +1795,9 @@ impl UiBridge for App {
     }
 
     fn on_power_resume(&self) {
+        if let Some(ref h) = *self.hook.lock() {
+            h.reinstall_hooks();
+        }
         self.reconnect_now();
     }
 

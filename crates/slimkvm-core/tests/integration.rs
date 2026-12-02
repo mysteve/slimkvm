@@ -1650,5 +1650,25 @@ fn test_frameless_webview2_host_lifecycle() {
     }
 }
 
+#[test]
+fn test_watchdog_idle_gate_allows_system_sleep() {
+    use slimkvm::input::hook::{WATCHDOG_IDLE_CUTOFF_MS, should_send_watchdog_probe};
+
+    // Never probe at startup before real user input (preserves Windows idle/sleep/hibernation)
+    assert!(!should_send_watchdog_probe(5_000, 0));
+    // Active immediately after real physical input
+    assert!(should_send_watchdog_probe(10_000, 10_000));
+    assert!(should_send_watchdog_probe(
+        10_000 + WATCHDOG_IDLE_CUTOFF_MS - 1,
+        10_000
+    ));
+    // Stops probing once user is idle so Windows screen-off / sleep / hibernate timers work
+    assert!(!should_send_watchdog_probe(
+        10_000 + WATCHDOG_IDLE_CUTOFF_MS,
+        10_000
+    ));
+    assert!(!should_send_watchdog_probe(100_000, 10_000));
+}
+
 
 

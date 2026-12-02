@@ -36,6 +36,7 @@ SlimKVM 是面向 Windows 10/11 的局域网点对点加密多机协同工具（
 - **独立版体积门禁**：`scripts/check_size.ps1` 强制校验独立 `slimkvm.exe` 无禁止 CRT 导入且体积 `<= 512 KB`（目标 `<= 350 KB`）。
 - **INI 编码跨语言兼容**：`config.rs` 写入 `config.ini` 时必须确保文件以 UTF-16 LE BOM（`0xFF 0xFE`）开头，保证 `WritePrivateProfileStringW` 在英文/非中文系统代码页下不会损坏中文设备名。
 - **单实例互斥**：独立版与 Tauri 桌面版共享命名互斥锁 `Local\SlimKVM`，禁止修改名称破坏互斥语义。
+- **允许系统正常息屏与休眠**：禁止在空闲时周期性调用 `SendInput`（会不断重置 Windows 用户空闲计时器）或持有粘性 `ES_CONTINUOUS | ES_SYSTEM_REQUIRED` 电源锁；Hook 存活探针仅在近期存在真实物理输入（`< 15s`）时触发，远端唤醒屏幕仅发送一次性 `ES_DISPLAY_REQUIRED` 脉冲，且系统从休眠恢复（`on_power_resume`）时自动重装 Hook 并重连节点。
 
 ### 2.2 `apps/desktop/src-tauri`（Tauri v2 桌面壳）
 - **关窗即释内存生命周期**：控制面板窗口收到 `WindowEvent::CloseRequested` 时必须拦截关闭并调用 `win.destroy()` 彻底销毁 WebView2 进程释放内存，同时在 `RunEvent::ExitRequested` 中通过 `api.prevent_exit()` 保持 Rust 核心与系统托盘常驻；仅当托盘主动退出或自更新触发 `APP_QUITTING = true` 时才允许进程真正退出。

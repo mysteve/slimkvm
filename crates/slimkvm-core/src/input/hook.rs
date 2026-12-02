@@ -3,7 +3,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::mem::size_of;
 use core::ptr;
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU8, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
@@ -50,8 +50,16 @@ const WM_HOOK_EDGE_HIT: u32 = WM_APP + 12;
 const WM_HOOK_HOTKEY: u32 = WM_APP + 13;
 const WM_HOOK_LOCAL_YIELD: u32 = WM_APP + 14;
 const WM_HOOK_STOP: u32 = WM_APP + 15;
+const WM_HOOK_REINSTALL: u32 = WM_APP + 16;
 
 const IDT_HOOK_WATCHDOG: usize = 1;
+/// Stop sending synthetic liveness probes after 15s without real physical input so
+/// Windows' idle timer, display turn-off, sleep, and hibernation work unimpeded.
+pub const WATCHDOG_IDLE_CUTOFF_MS: u64 = 15_000;
+
+pub fn should_send_watchdog_probe(now_ms: u64, last_real_input_ms: u64) -> bool {
+    last_real_input_ms != 0 && now_ms.saturating_sub(last_real_input_ms) < WATCHDOG_IDLE_CUTOFF_MS
+}
 
 pub trait HookCallback: Send + Sync + 'static {
     fn on_local_edge_hit(&self, edge: Edge, ratio_u16: u16);
@@ -72,6 +80,7 @@ static HOOK_CENTER_Y: AtomicI32 = AtomicI32::new(540);
 static HOOK_EDGE_MOD_VK: AtomicU32 = AtomicU32::new(0);
 static HOOK_MSG_HWND: AtomicU32 = AtomicU32::new(0); // low32 check; full HWND stored in MSG_HWND_PTR
 static PROBE_SEEN: AtomicU32 = AtomicU32::new(0);
+static LAST_REAL_INPUT_MS: AtomicU64 = AtomicU64::new(0);
 
 static RING: SpscRing = SpscRing::new();
 static EDGE_DET: SrwLock<EdgeDetector> = SrwLock::new(EdgeDetector::new());
@@ -230,6 +239,13 @@ impl HookController {
         }
     }
 
+    pub fn reinstall_hooks(&self) {
+        let hwnd = *MSG_HWND_PTR.lock() as HWND;
+        if !hwnd.is_null() {
+            unsafe { PostMessageW(hwnd, WM_HOOK_REINSTALL, 0, 0) };
+        }
+    }
+
     pub fn stop(&self) {
         self.stop.store(true, Ordering::Release);
         self.wake_ev.set();
@@ -249,6 +265,7 @@ struct HookThreadState {
     saved_pos: POINT,
     last_probe_count: u32,
     missed_probes: u32,
+    probe_pending: bool,
 }
 
 static THREAD_STATE: SrwLock<Option<HookThreadState>> = SrwLock::new(None);
@@ -342,6 +359,7 @@ fn run_hook_thread(_stop: Arc<AtomicBool>) {
         saved_pos: POINT { x: 0, y: 0 },
         last_probe_count: 0,
         missed_probes: 0,
+        probe_pending: false,
     });
     unsafe {
         SetTimer(msg_hwnd, IDT_HOOK_WATCHDOG, 2000, None);
@@ -451,38 +469,63 @@ unsafe extern "system" fn hook_msg_wndproc(
             return 0;
         }
         WM_TIMER if wp == IDT_HOOK_WATCHDOG => {
-            // 2-second hook liveness self-check (Section 12 #3)
+            // 2-second hook liveness self-check (only while user was recently active,
+            // so idle Windows systems can turn off display, sleep, and hibernate normally)
+            let now = win::tick_ms();
+            let last_real = LAST_REAL_INPUT_MS.load(Ordering::Relaxed);
+            let active = should_send_watchdog_probe(now, last_real);
+            let mut should_probe = false;
             if let Some(ref mut st) = *THREAD_STATE.lock() {
-                let seen = PROBE_SEEN.load(Ordering::Relaxed);
-                if seen == st.last_probe_count && st.last_probe_count != 0 {
-                    st.missed_probes += 1;
-                    if st.missed_probes >= 2 {
-                        crate::log_warn!("Low-level hook evicted by OS; reinstalling");
-                        uninstall_hooks(st.mouse_hook, st.kbd_hook);
-                        let (mh, kh) = install_hooks();
-                        st.mouse_hook = mh;
-                        st.kbd_hook = kh;
+                if st.probe_pending {
+                    let seen = PROBE_SEEN.load(Ordering::Relaxed);
+                    if seen == st.last_probe_count {
+                        st.missed_probes += 1;
+                        if st.missed_probes >= 2 {
+                            crate::log_warn!("Low-level hook evicted by OS; reinstalling");
+                            uninstall_hooks(st.mouse_hook, st.kbd_hook);
+                            let (mh, kh) = install_hooks();
+                            st.mouse_hook = mh;
+                            st.kbd_hook = kh;
+                            st.missed_probes = 0;
+                        }
+                    } else {
                         st.missed_probes = 0;
                     }
-                } else {
-                    st.missed_probes = 0;
+                    st.probe_pending = false;
                 }
-                st.last_probe_count = seen;
+                if active {
+                    st.last_probe_count = PROBE_SEEN.load(Ordering::Relaxed);
+                    st.probe_pending = true;
+                    should_probe = true;
+                }
             }
-            // Send harmless zero-delta tagged mouse probe
-            let mut inp: INPUT = unsafe { core::mem::zeroed() };
-            inp.r#type = INPUT_MOUSE;
-            inp.Anonymous = INPUT_0 {
-                mi: MOUSEINPUT {
-                    dx: 0,
-                    dy: 0,
-                    mouseData: 0,
-                    dwFlags: MOUSEEVENTF_MOVE,
-                    time: 0,
-                    dwExtraInfo: SLIMKVM_PROBE_MAGIC,
-                },
-            };
-            unsafe { SendInput(1, &inp, size_of::<INPUT>() as i32) };
+            if should_probe {
+                // Send harmless zero-delta tagged mouse probe only while user is active
+                let mut inp: INPUT = unsafe { core::mem::zeroed() };
+                inp.r#type = INPUT_MOUSE;
+                inp.Anonymous = INPUT_0 {
+                    mi: MOUSEINPUT {
+                        dx: 0,
+                        dy: 0,
+                        mouseData: 0,
+                        dwFlags: MOUSEEVENTF_MOVE,
+                        time: 0,
+                        dwExtraInfo: SLIMKVM_PROBE_MAGIC,
+                    },
+                };
+                unsafe { SendInput(1, &inp, size_of::<INPUT>() as i32) };
+            }
+            return 0;
+        }
+        WM_HOOK_REINSTALL => {
+            if let Some(ref mut st) = *THREAD_STATE.lock() {
+                uninstall_hooks(st.mouse_hook, st.kbd_hook);
+                let (mh, kh) = install_hooks();
+                st.mouse_hook = mh;
+                st.kbd_hook = kh;
+                st.missed_probes = 0;
+                st.probe_pending = false;
+            }
             return 0;
         }
         WM_HOOK_STOP => {
@@ -601,6 +644,9 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wp, lp) };
     }
 
+    // Record real physical mouse input timestamp so watchdog pauses cleanly when idle
+    LAST_REAL_INPUT_MS.store(win::tick_ms(), Ordering::Relaxed);
+
     // Local physical input while being controlled remotely -> Local Priority Yield (Section 12 #4)
     if HOOK_REMOTE_CONTROLLING_US.load(Ordering::Relaxed) {
         HOOK_REMOTE_CONTROLLING_US.store(false, Ordering::Release);
@@ -693,6 +739,9 @@ unsafe extern "system" fn kbd_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
     if k.dwExtraInfo == SLIMKVM_MAGIC {
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wp, lp) };
     }
+
+    // Record real physical keyboard input timestamp so watchdog pauses cleanly when idle
+    LAST_REAL_INPUT_MS.store(win::tick_ms(), Ordering::Relaxed);
 
     if HOOK_REMOTE_CONTROLLING_US.load(Ordering::Relaxed) {
         HOOK_REMOTE_CONTROLLING_US.store(false, Ordering::Release);

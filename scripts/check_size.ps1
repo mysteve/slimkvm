@@ -9,7 +9,8 @@ try {
     cargo build --release
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    $exe = Get-Item "target\release\slimkvm.exe"
+    $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
+    $exe = Get-Item (Join-Path $targetDir "release\slimkvm.exe")
     $size = $exe.Length
     $kb = [Math]::Round($size / 1024.0, 2)
     Write-Host "========================================="

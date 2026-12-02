@@ -11,7 +11,7 @@ use windows_sys::Win32::System::Environment::GetEnvironmentVariableW;
 use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows_sys::Win32::System::Power::{
-    ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+    ES_CONTINUOUS, ES_DISPLAY_REQUIRED, SetThreadExecutionState,
 };
 use windows_sys::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RegCloseKey, RegDeleteValueW,
@@ -260,9 +260,12 @@ pub fn open_file_in_shell(path: &str) {
     }
 }
 
+/// Emit a one-shot display wake pulse when remote input arrives, without holding
+/// `ES_CONTINUOUS | ES_SYSTEM_REQUIRED`, so Windows can still turn off the display,
+/// sleep, and hibernate normally whenever the user is idle.
 pub fn set_display_required(active: bool) {
     let flags = if active {
-        ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED
+        ES_DISPLAY_REQUIRED
     } else {
         ES_CONTINUOUS
     };
