@@ -71,6 +71,7 @@ export function RemoteDesktopPage({
   const [qual, setQual] = useState("1920:6000");
   const [fpsCfg, setFpsCfg] = useState(60);
   const [active, setActive] = useState(false);
+  const [hasFrame, setHasFrame] = useState(false);
   const [showHud, setShowHud] = useState(true);
   const [privacyWanted, setPrivacyWanted] = useState(false);
   const [privacyLive, setPrivacyLive] = useState(false);
@@ -88,9 +89,18 @@ export function RemoteDesktopPage({
   const decRef = useRef<VideoDecoder | null>(null);
   const decKeyRef = useRef("");
   const gotKeyRef = useRef(false);
+  const gotFrameRef = useRef(false);
+  const swFallbackRef = useRef(false);
+  const jpegFallbackRef = useRef(false);
+  const remoteErrNotifiedRef = useRef(false);
+  const connectGenRef = useRef(0);
   const activeRef = useRef(false);
   const privacyWantedRef = useRef(false);
   privacyWantedRef.current = privacyWanted;
+  const onActiveChangeRef = useRef(onActiveChange);
+  onActiveChangeRef.current = onActiveChange;
+  const streamCfgRef = useRef({ mon, qual, fpsCfg });
+  streamCfgRef.current = { mon, qual, fpsCfg };
   const lastMoveRef = useRef(0);
   const statsRef = useRef({
     fpsCnt: 0,
@@ -120,13 +130,20 @@ export function RemoteDesktopPage({
   }, []);
 
   const stopRemote = useCallback(() => {
+    connectGenRef.current++;
     const ws = wsRef.current;
     wsRef.current = null;
     activeRef.current = false;
+    gotFrameRef.current = false;
     setActive(false);
+    setHasFrame(false);
     setPrivacyLive(false);
-    onActiveChange(false, 0);
+    onActiveChangeRef.current(false, 0);
     closeDecoder();
+    const canvas = canvasRef.current;
+    if (canvas) {
+      canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+    }
     if (ws) {
       try {
         if (ws.readyState === 1) {
@@ -138,7 +155,32 @@ export function RemoteDesktopPage({
         // ignore
       }
     }
-  }, [closeDecoder, onActiveChange]);
+  }, [closeDecoder]);
+
+  const stopRemoteRef = useRef(stopRemote);
+  stopRemoteRef.current = stopRemote;
+
+  const handleDecodeFailure = useCallback(() => {
+    closeDecoder();
+    if (!swFallbackRef.current) {
+      swFallbackRef.current = true;
+      wsSend({ kind: "keyframe" });
+    } else if (!jpegFallbackRef.current) {
+      jpegFallbackRef.current = true;
+      const { mon: curMon, qual: curQual, fpsCfg: curFps } = streamCfgRef.current;
+      const [curW, curKbps] = curQual.split(":").map(Number);
+      wsSend({
+        kind: "reconfig",
+        mon: curMon,
+        w: curW,
+        kbps: curKbps,
+        fps: curFps,
+        codec: 0,
+      });
+    } else {
+      wsSend({ kind: "keyframe" });
+    }
+  }, [closeDecoder, wsSend]);
 
   const togglePrivacy = useCallback(() => {
     const next = !(privacyLive || privacyWanted);
@@ -159,7 +201,8 @@ export function RemoteDesktopPage({
 
   const ensureDecoder = useCallback(
     (codecStr: string, w: number, h: number) => {
-      const key = `${codecStr}:${w}x${h}`;
+      const accel = swFallbackRef.current ? "prefer-software" : "prefer-hardware";
+      const key = `${codecStr}:${w}x${h}:${accel}`;
       if (decRef.current && decRef.current.state === "configured" && decKeyRef.current === key) {
         return true;
       }
@@ -177,11 +220,14 @@ export function RemoteDesktopPage({
               ctx?.drawImage(frame, 0, 0);
             }
             frame.close();
+            if (!gotFrameRef.current) {
+              gotFrameRef.current = true;
+              setHasFrame(true);
+            }
             statsRef.current.fpsCnt++;
           },
           error: () => {
-            closeDecoder();
-            wsSend({ kind: "keyframe" });
+            handleDecodeFailure();
           },
         });
         decRef.current.configure({
@@ -189,7 +235,7 @@ export function RemoteDesktopPage({
           codedWidth: w,
           codedHeight: h,
           optimizeForLatency: true,
-          hardwareAcceleration: "prefer-hardware",
+          hardwareAcceleration: accel,
         });
         decKeyRef.current = key;
         return true;
@@ -198,7 +244,7 @@ export function RemoteDesktopPage({
         return false;
       }
     },
-    [closeDecoder, wsSend]
+    [closeDecoder, handleDecodeFailure]
   );
 
   const startRemote = useCallback(
@@ -209,9 +255,15 @@ export function RemoteDesktopPage({
         return;
       }
       stopRemote();
+      const gen = ++connectGenRef.current;
       activeRef.current = true;
+      gotFrameRef.current = false;
+      swFallbackRef.current = false;
+      jpegFallbackRef.current = false;
+      remoteErrNotifiedRef.current = false;
       setActive(true);
-      onActiveChange(true, 0);
+      setHasFrame(false);
+      onActiveChangeRef.current(true, 0);
       gotKeyRef.current = false;
       statsRef.current = {
         fpsCnt: 0,
@@ -221,8 +273,39 @@ export function RemoteDesktopPage({
         rttMs: "-",
       };
       const peerObj = peers.find((p) => p.node_id === pid);
-      setConnectedPeerName(peerObj ? peerObj.name : pid.slice(0, 8));
+      const peerLabel = peerObj ? peerObj.name : pid.slice(0, 8);
+      setConnectedPeerName(peerLabel);
+      setPerfText(t("rm_connecting"));
       canvasRef.current?.focus();
+
+      if (isDemoMode) {
+        const canvas = canvasRef.current;
+        if (canvas) {
+          canvas.width = 1280;
+          canvas.height = 720;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            const g = ctx.createLinearGradient(0, 0, 1280, 720);
+            g.addColorStop(0, "#111827");
+            g.addColorStop(1, "#09090b");
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 1280, 720);
+            ctx.fillStyle = "rgba(255,255,255,0.88)";
+            ctx.font = "600 28px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(`Demo Stream · ${peerLabel}`, 640, 345);
+            ctx.fillStyle = "rgba(161,161,170,0.85)";
+            ctx.font = "16px system-ui, sans-serif";
+            ctx.fillText("DXGI · H.264 60 FPS · AES-256-GCM", 640, 382);
+          }
+        }
+        gotFrameRef.current = true;
+        setHasFrame(true);
+        setPerfText("H.264 HW·DXGI · 1280×720 · 60 FPS · Enc 2.1ms · 42.0KB (4.80 Mbps) · RTT 1.4ms");
+        onActiveChangeRef.current(true, 60);
+        if (privacyWantedRef.current) setPrivacyLive(true);
+        return;
+      }
 
       const [w, kbps] = qual.split(":").map(Number);
       const wsUrl = await buildRemoteWsUrl({
@@ -231,9 +314,18 @@ export function RemoteDesktopPage({
         w,
         kbps,
         fps: fpsCfg,
-        codec: hasWebCodecs ? 1 : 0,
+        codec: hasWebCodecs && !jpegFallbackRef.current ? 1 : 0,
       });
-      const ws = new WebSocket(wsUrl);
+      if (gen !== connectGenRef.current || !activeRef.current) return;
+
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch {
+        onToast(t("rm_err_connect_failed"));
+        stopRemote();
+        return;
+      }
       ws.binaryType = "arraybuffer";
       wsRef.current = ws;
 
@@ -247,7 +339,7 @@ export function RemoteDesktopPage({
         if (!activeRef.current || ws !== wsRef.current) return;
         if (typeof ev.data === "string") {
           try {
-            const msg = JSON.parse(ev.data) as { kind?: string; state?: string };
+            const msg = JSON.parse(ev.data) as { kind?: string; state?: string; code?: string };
             if (msg.kind === "privacy") {
               if (msg.state === "on") {
                 setPrivacyLive(true);
@@ -262,6 +354,16 @@ export function RemoteDesktopPage({
                 setPrivacyWanted(false);
                 onToast(t("rm_privacy_toast_off"));
               }
+            } else if (msg.kind === "error") {
+              remoteErrNotifiedRef.current = true;
+              if (msg.code === "control_disabled") {
+                onToast(t("rm_err_control_disabled"));
+              } else if (msg.code === "capture_failed") {
+                onToast(t("rm_err_capture_failed"));
+              } else {
+                onToast(t("rm_err_connect_failed"));
+              }
+              stopRemote();
             }
           } catch {
             // ignore malformed JSON
@@ -301,7 +403,11 @@ export function RemoteDesktopPage({
         if (codec >= 1 && hasWebCodecs) {
           if (isKey) {
             const cStr = parseSpsCodec(payload);
-            if (ensureDecoder(cStr, fw, fh)) gotKeyRef.current = true;
+            if (ensureDecoder(cStr, fw, fh)) {
+              gotKeyRef.current = true;
+            } else {
+              handleDecodeFailure();
+            }
           }
           if (gotKeyRef.current && decRef.current && decRef.current.state === "configured") {
             if (!isKey && decRef.current.decodeQueueSize > 4) return;
@@ -314,8 +420,7 @@ export function RemoteDesktopPage({
                 })
               );
             } catch {
-              closeDecoder();
-              wsSend({ kind: "keyframe" });
+              handleDecodeFailure();
             }
           }
         } else if (codec === 0) {
@@ -330,6 +435,10 @@ export function RemoteDesktopPage({
               canvas.getContext("2d")?.drawImage(bmp, 0, 0);
             }
             bmp.close();
+            if (!gotFrameRef.current) {
+              gotFrameRef.current = true;
+              setHasFrame(true);
+            }
             st.fpsCnt++;
           } catch {
             // ignore bad frame
@@ -346,7 +455,7 @@ export function RemoteDesktopPage({
             st.fpsCnt = 0;
             st.bytesAcc = 0;
             st.lastTick = now;
-            onActiveChange(true, st.fpsCur);
+            onActiveChangeRef.current(true, st.fpsCur);
           }
           setPerfText(
             `${codecLabel} · ${fw}×${fh} · ${st.fpsCur} FPS · Enc ${(encUs / 1000).toFixed(1)}ms · ${(payload.byteLength / 1024).toFixed(1)}KB (${mbps} Mbps) · RTT ${st.rttMs}ms`
@@ -355,25 +464,36 @@ export function RemoteDesktopPage({
       };
 
       ws.onclose = () => {
-        if (ws === wsRef.current && activeRef.current) stopRemote();
+        if (ws === wsRef.current && activeRef.current) {
+          if (!remoteErrNotifiedRef.current && !gotFrameRef.current) {
+            remoteErrNotifiedRef.current = true;
+            onToast(t("rm_err_connect_failed"));
+          }
+          stopRemote();
+        }
       };
       ws.onerror = () => {
-        if (ws === wsRef.current && activeRef.current) stopRemote();
+        if (ws === wsRef.current && activeRef.current) {
+          if (!remoteErrNotifiedRef.current && !gotFrameRef.current) {
+            remoteErrNotifiedRef.current = true;
+            onToast(t("rm_err_connect_failed"));
+          }
+          stopRemote();
+        }
       };
     },
     [
       effectivePeerId,
       fpsCfg,
+      isDemoMode,
       mon,
-      onActiveChange,
       onToast,
       peers,
       qual,
       stopRemote,
       t,
       ensureDecoder,
-      closeDecoder,
-      wsSend,
+      handleDecodeFailure,
     ]
   );
 
@@ -392,9 +512,9 @@ export function RemoteDesktopPage({
     window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("blur", onBlur);
-      stopRemote();
+      stopRemoteRef.current();
     };
-  }, [stopRemote, wsSend]);
+  }, [wsSend]);
 
   const sendLiveReconfig = (nextMon: number, nextQual: string, nextFps: number) => {
     if (!activeRef.current) return;
@@ -406,7 +526,7 @@ export function RemoteDesktopPage({
       w,
       kbps,
       fps: nextFps,
-      codec: hasWebCodecs ? 1 : 0,
+      codec: hasWebCodecs && !jpegFallbackRef.current ? 1 : 0,
     });
   };
 
@@ -628,6 +748,13 @@ export function RemoteDesktopPage({
             wsSend({ kind: "key", sc: m[0], ext: !!m[1], up: true });
           }}
         />
+
+        {active && !hasFrame && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-center p-6 pointer-events-none">
+            <div className="w-8 h-8 rounded-full border-2 border-white/15 border-t-zinc-200 animate-spin" />
+            <div className="text-[13px] font-medium text-zinc-200">{t("rm_connecting")}</div>
+          </div>
+        )}
 
         {!active && (
           <div

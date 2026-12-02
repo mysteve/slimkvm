@@ -333,6 +333,11 @@ export function App() {
     [pollPerf, showToast, t]
   );
 
+  const handleRemoteActiveChange = useCallback((act: boolean, fps: number) => {
+    setRmActive(act);
+    setRmFps(fps);
+  }, []);
+
   const handleOpenRemote = useCallback((peerId: string) => {
     setRmPeerId(peerId);
     setActiveTab("remote");
@@ -408,10 +413,7 @@ export function App() {
             autoConnectToken={rmAutoConnectToken}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
-            onActiveChange={(act, fps) => {
-              setRmActive(act);
-              setRmFps(fps);
-            }}
+            onActiveChange={handleRemoteActiveChange}
             onUploadFiles={handleUploadFiles}
             onPushClipboard={handlePushClipboard}
             onToast={showToast}

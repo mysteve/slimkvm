@@ -1315,6 +1315,18 @@ fn handle_ws_remote(stream: TcpStream, query: &str, ws_key: &str, bridge: &Arc<d
             msg.push_str("\"}");
             return ws_write_frame(&ws_tx, 0x1, msg.as_bytes());
         }
+        if pkt.codec == 0xFD {
+            let code = if pkt.flags == 1 {
+                "control_disabled"
+            } else {
+                "capture_failed"
+            };
+            let mut msg = String::from("{\"kind\":\"error\",\"code\":\"");
+            msg.push_str(code);
+            msg.push_str("\"}");
+            let _ = ws_write_frame(&ws_tx, 0x1, msg.as_bytes());
+            return false;
+        }
         // Binary WS Frame: 20-byte header + raw H.264 Annex-B (or JPEG) payload
         // [codec:u8, flags:u8, width:u16 LE, height:u16 LE, encode_us:u32 LE, seq:u32 LE, rtt_us:u32 LE, pad:u16]
         let mut buf = Vec::with_capacity(20 + pkt.data.len());
@@ -1332,6 +1344,7 @@ fn handle_ws_remote(stream: TcpStream, query: &str, ws_key: &str, bridge: &Arc<d
 
     let Some(ctrl) = bridge.start_remote_stream(peer_id, cfg, on_frame) else {
         let _g = ws_tx_lock.lock();
+        let _ = ws_write_frame(&ws_arc, 0x1, br#"{"kind":"error","code":"connect_failed"}"#);
         let _ = ws_write_frame(&ws_arc, 0x8, &[]);
         return;
     };

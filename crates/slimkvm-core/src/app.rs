@@ -2226,7 +2226,17 @@ impl UiBridge for App {
                     if !keep_going {
                         break;
                     }
-                } else if matches!(msg, Message::Error { .. }) {
+                } else if let Message::Error { code, .. } = msg {
+                    let _ = on_frame(VideoFramePacket {
+                        codec: 0xFD,
+                        flags: if code == 403 { 1 } else { 2 },
+                        width: 0,
+                        height: 0,
+                        encode_us: 0,
+                        seq: 0,
+                        rtt_us: 0,
+                        data: Vec::new(),
+                    });
                     break;
                 }
             }
