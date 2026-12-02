@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod updater;
+
 use serde::Serialize;
 use std::mem::size_of;
 use std::ptr;
@@ -45,6 +47,40 @@ fn get_backend_info() -> BackendInfo {
             ready: false,
         }
     }
+}
+
+#[tauri::command]
+fn get_app_version() -> String {
+    updater::current_version().to_string()
+}
+
+#[tauri::command]
+async fn check_for_update() -> Result<updater::UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(updater::check_latest_sync)
+        .await
+        .map_err(|e| format!("Update check task failed: {e}"))?
+}
+
+#[tauri::command]
+async fn perform_update(app: AppHandle, info: updater::UpdateInfo) -> Result<(), String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || updater::run_update_sync(&handle, info))
+        .await
+        .map_err(|e| format!("Update task failed: {e}"))??;
+
+    // Exit cleanly on a short delay so IPC response delivers before file replacement
+    let exit_handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(350));
+        APP_QUITTING.store(true, Ordering::Release);
+        exit_handle.exit(0);
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    updater::open_github_url(&url)
 }
 
 fn open_or_focus_main_window(app: &AppHandle) {
@@ -125,7 +161,13 @@ fn main() {
     }
 
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_backend_info])
+        .invoke_handler(tauri::generate_handler![
+            get_backend_info,
+            get_app_version,
+            check_for_update,
+            perform_update,
+            open_external_url
+        ])
         .setup(|app| {
             let _ = TAURI_APP.set(app.handle().clone());
             Ok(())

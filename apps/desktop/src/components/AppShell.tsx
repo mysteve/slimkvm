@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  ArrowDownToLine,
   Copy,
   Globe,
   Lock,
@@ -7,11 +8,12 @@ import {
   Moon,
   PanelLeft,
   Pause,
+  RefreshCw,
   Square,
   Sun,
   X,
 } from "lucide-react";
-import type { AppState, Lang, TabId } from "../lib/types";
+import type { AppState, Lang, TabId, UpdateInfo, UpdateProgress } from "../lib/types";
 import { Badge, TooltipIconButton, cn } from "./ui/Primitives";
 import { SlimIcon, type SlimIconName } from "./ui/SlimIcon";
 
@@ -36,6 +38,12 @@ interface AppShellProps {
   onClose: () => void;
   onTogglePause: () => void;
   onToggleLock: () => void;
+  appVersion: string;
+  updateInfo: UpdateInfo | null;
+  checkingUpdate: boolean;
+  updating: boolean;
+  updateProgress: UpdateProgress | null;
+  onClickUpdate: () => void;
   t: (k: string) => string;
   children: React.ReactNode;
 }
@@ -89,6 +97,12 @@ export function AppShell({
   onClose,
   onTogglePause,
   onToggleLock,
+  appVersion,
+  updateInfo,
+  checkingUpdate,
+  updating,
+  updateProgress,
+  onClickUpdate,
   t,
   children,
 }: AppShellProps) {
@@ -340,6 +354,54 @@ export function AppShell({
             <div data-tauri-drag-region className="flex-1 self-stretch min-w-4" />
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {/* Upstream GitHub Release Sync / Update Button */}
+              <button
+                onClick={onClickUpdate}
+                title={
+                  updateInfo?.has_update
+                    ? `${t("upd_available")} v${updateInfo.latest_version}`
+                    : t("upd_check")
+                }
+                aria-label={
+                  updateInfo?.has_update
+                    ? `${t("upd_available")} v${updateInfo.latest_version}`
+                    : t("upd_check")
+                }
+                className={cn(
+                  "h-[27px] px-2.5 rounded-[7px] border text-[11.8px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors tnum",
+                  updating
+                    ? "bg-[var(--aui-info-soft)] text-[var(--aui-info)] border-transparent font-semibold"
+                    : updateInfo?.has_update
+                      ? "bg-[var(--aui-ok-soft)] text-[var(--aui-ok)] border-[color-mix(in_oklch,var(--aui-ok)_35%,transparent)] hover:brightness-95 font-semibold"
+                      : "bg-[var(--aui-bg)] text-[var(--aui-muted)] border-[var(--aui-border)] hover:bg-[var(--aui-surface)] hover:text-[var(--aui-fg)] hover:border-[var(--aui-border-strong)]"
+                )}
+              >
+                {updating ? (
+                  <>
+                    <ArrowDownToLine className="w-3.5 h-3.5 animate-bounce" />
+                    <span>{updateProgress?.percent ?? 0}%</span>
+                  </>
+                ) : checkingUpdate ? (
+                  <>
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                    <span>{t("upd_checking")}</span>
+                  </>
+                ) : updateInfo?.has_update ? (
+                  <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--aui-ok)] aui-dot-pulse" />
+                    <ArrowDownToLine className="w-3.5 h-3.5" />
+                    <span>
+                      {t("upd_available")} v{updateInfo.latest_version}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="w-3 h-3" />
+                    <span>v{appVersion}</span>
+                  </>
+                )}
+              </button>
+
               <Badge tone={onlineCnt > 0 ? "ok" : "neutral"}>
                 <span
                   className={cn(

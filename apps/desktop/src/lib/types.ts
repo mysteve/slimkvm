@@ -122,3 +122,25 @@ export interface ClipboardPreview {
   file_count: number;
   text: string;
 }
+
+export interface UpdateInfo {
+  current_version: string;
+  latest_version: string;
+  tag_name: string;
+  has_update: boolean;
+  install_mode: "installer" | "portable" | string;
+  release_url: string;
+  published_at: string;
+  notes: string;
+  asset_name: string;
+  asset_url: string;
+  asset_size: number;
+  checksums_url: string;
+}
+
+export interface UpdateProgress {
+  stage: "downloading" | "verifying" | "installing" | string;
+  downloaded: number;
+  total: number;
+  percent: number;
+}

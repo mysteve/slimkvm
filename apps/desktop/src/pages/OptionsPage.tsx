@@ -1,6 +1,6 @@
 import React from "react";
-import { Clipboard, Mouse, Settings } from "lucide-react";
-import type { SlimOptions } from "../lib/types";
+import { ArrowDownToLine, Clipboard, Mouse, RefreshCw, Settings } from "lucide-react";
+import type { SlimOptions, UpdateInfo } from "../lib/types";
 import { Badge, Button, Card, CardHeader, Switch } from "../components/ui/Primitives";
 import { SlimIcon } from "../components/ui/SlimIcon";
 
@@ -8,9 +8,14 @@ interface OptionsPageProps {
   options: SlimOptions;
   recvBytes: number;
   dirty: boolean;
+  appVersion: string;
+  updateInfo: UpdateInfo | null;
+  checkingUpdate: boolean;
   onChange: (next: SlimOptions) => void;
   onSave: () => Promise<void>;
   onCleanRecv: () => Promise<void>;
+  onCheckUpdate: () => void;
+  onOpenUpdateModal: () => void;
   t: (k: string) => string;
 }
 
@@ -18,9 +23,14 @@ export function OptionsPage({
   options,
   recvBytes,
   dirty,
+  appVersion,
+  updateInfo,
+  checkingUpdate,
   onChange,
   onSave,
   onCleanRecv,
+  onCheckUpdate,
+  onOpenUpdateModal,
   t,
 }: OptionsPageProps) {
   const set = <K extends keyof SlimOptions>(key: K, val: SlimOptions[K]) => {
@@ -168,6 +178,49 @@ export function OptionsPage({
           <div className="flex items-center justify-between gap-3 py-2.5">
             <span className="text-[13px] font-medium">{t("opt_autostart")}</span>
             <Switch checked={options.autostart} onChange={(v) => set("autostart", v)} />
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          icon={<ArrowDownToLine className="w-4 h-4" />}
+          title={t("sec_update")}
+          right={
+            <Badge tone={updateInfo?.has_update ? "ok" : "neutral"} className="tnum">
+              {updateInfo?.has_update
+                ? `v${appVersion} → v${updateInfo.latest_version}`
+                : `v${appVersion}`}
+            </Badge>
+          }
+        />
+        <div className="flex items-center justify-between gap-3 flex-wrap px-3 py-2.5 rounded-[10px] bg-[var(--aui-surface)] border border-[var(--aui-border)]">
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium flex items-center gap-2 flex-wrap">
+              <span>SlimKVM v{appVersion}</span>
+              {updateInfo?.has_update ? (
+                <Badge tone="ok" className="tnum">
+                  {t("upd_available")} v{updateInfo.latest_version}
+                </Badge>
+              ) : updateInfo ? (
+                <Badge>{t("upd_latest")}</Badge>
+              ) : null}
+            </div>
+            <div className="text-[11.5px] text-[var(--aui-muted)] mt-0.5">
+              {t("upd_card_desc")}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button size="sm" disabled={checkingUpdate} onClick={onCheckUpdate}>
+              <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? "animate-spin" : ""}`} />
+              <span>{checkingUpdate ? t("upd_checking") : t("upd_check")}</span>
+            </Button>
+            {updateInfo?.has_update && (
+              <Button size="sm" variant="primary" onClick={onOpenUpdateModal}>
+                <ArrowDownToLine className="w-3.5 h-3.5" />
+                <span>{t("upd_now")}</span>
+              </Button>
+            )}
           </div>
         </div>
       </Card>

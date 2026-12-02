@@ -45,12 +45,17 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "base_version=$baseVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-          # Sync version into tauri.conf.json so NSIS installer metadata matches the tag
+          # Sync version into tauri.conf.json & src-tauri/Cargo.toml so compiled app & installer report the exact tag version
           $confPath = "apps/desktop/src-tauri/tauri.conf.json"
           $conf = Get-Content -Raw $confPath | ConvertFrom-Json
           $conf.version = $baseVer
           $conf | ConvertTo-Json -Depth 10 | Set-Content -Path $confPath -Encoding UTF8
-          Write-Host "Prepared release $tag (Tauri version: $baseVer)"
+
+          $cargoPath = "apps/desktop/src-tauri/Cargo.toml"
+          $cargoRaw = Get-Content -Raw $cargoPath
+          $cargoUpdated = [regex]::Replace($cargoRaw, '(?m)^version\s*=\s*"[^"]+"', "version = `"$baseVer`"", 1)
+          Set-Content -Path $cargoPath -Value $cargoUpdated -NoNewline -Encoding UTF8
+          Write-Host "Prepared release $tag (Tauri & Cargo version: $baseVer)"
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable

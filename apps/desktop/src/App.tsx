@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { apiRequest, uploadFileStream, windowBridge } from "./lib/api";
+import { apiRequest, updaterBridge, uploadFileStream, windowBridge } from "./lib/api";
 import { fmtBytes, I18N } from "./lib/i18n";
 import type {
   AppState,
@@ -10,8 +10,11 @@ import type {
   PerfResponse,
   SlimOptions,
   TabId,
+  UpdateInfo,
+  UpdateProgress,
 } from "./lib/types";
 import { AppShell } from "./components/AppShell";
+import { UpdateModal } from "./components/UpdateModal";
 import { RemoteDesktopPage } from "./pages/RemoteDesktopPage";
 import { TransferClipboardPage } from "./pages/TransferClipboardPage";
 import { PerformancePage, type PerfHistory } from "./pages/PerformancePage";
@@ -89,6 +92,14 @@ export function App() {
   const [comparePeerId, setComparePeerId] = useState("");
   const [toast, setToast] = useState<string | null>(null);
 
+  const [appVersion, setAppVersion] = useState("0.1.0");
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+
   const toastTimerRef = useRef<number | null>(null);
   const dirtyLayoutRef = useRef(false);
   const dirtyOptsRef = useRef(false);
@@ -133,6 +144,75 @@ export function App() {
     });
     return () => unlisten();
   }, []);
+
+  // Upstream GitHub Release update checker + live download progress listener
+  const runUpdateCheck = useCallback(
+    async (interactive: boolean) => {
+      setCheckingUpdate(true);
+      setUpdateError(null);
+      try {
+        const info = await updaterBridge.checkForUpdate();
+        setUpdateInfo(info);
+        setAppVersion(info.current_version);
+        if (interactive) {
+          if (info.has_update) {
+            setUpdateModalOpen(true);
+          } else {
+            showToast(`${t("upd_toast_latest")} (v${info.current_version})`);
+          }
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (interactive) {
+          setUpdateError(msg);
+          setUpdateModalOpen(true);
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [showToast, t]
+  );
+
+  useEffect(() => {
+    updaterBridge.getVersion().then(setAppVersion);
+    let unlisten = () => {};
+    updaterBridge.onProgress(setUpdateProgress).then((fn) => {
+      unlisten = fn;
+    });
+    const timer = window.setTimeout(() => {
+      void runUpdateCheck(false);
+    }, 1200);
+    return () => {
+      window.clearTimeout(timer);
+      unlisten();
+    };
+    // Run silent check once on launch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handlePerformUpdate = useCallback(async () => {
+    if (!updateInfo || updating) return;
+    setUpdating(true);
+    setUpdateError(null);
+    setUpdateProgress({ stage: "downloading", downloaded: 0, total: updateInfo.asset_size, percent: 0 });
+    try {
+      await updaterBridge.performUpdate(updateInfo);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setUpdateError(msg);
+      showToast(`${t("upd_fail")}${msg}`);
+      setUpdating(false);
+    }
+  }, [showToast, t, updateInfo, updating]);
+
+  const handleClickTopbarUpdate = useCallback(() => {
+    if (updating || updateInfo?.has_update) {
+      setUpdateModalOpen(true);
+      return;
+    }
+    void runUpdateCheck(true);
+  }, [runUpdateCheck, updateInfo, updating]);
 
   // Global keyboard shortcuts: '[' toggles sidebar rail, Esc exits fullscreen
   useEffect(() => {
@@ -312,6 +392,12 @@ export function App() {
         onClose={() => windowBridge.close()}
         onTogglePause={() => handleAction("toggle_pause")}
         onToggleLock={() => handleAction("toggle_lock")}
+        appVersion={appVersion}
+        updateInfo={updateInfo}
+        checkingUpdate={checkingUpdate}
+        updating={updating}
+        updateProgress={updateProgress}
+        onClickUpdate={handleClickTopbarUpdate}
         t={t}
       >
         <div style={{ display: activeTab === "remote" ? "block" : "none" }} className={isFullscreen ? "h-full" : undefined}>
@@ -423,6 +509,9 @@ export function App() {
             options={draftOpts}
             recvBytes={state?.recv_bytes || 0}
             dirty={dirtyOpts}
+            appVersion={appVersion}
+            updateInfo={updateInfo}
+            checkingUpdate={checkingUpdate}
             onChange={(next) => {
               setDraftOpts(next);
               setDirtyOpts(true);
@@ -434,6 +523,11 @@ export function App() {
               showToast(t("toast_saved"));
             }}
             onCleanRecv={() => handleAction("clean_recv", "toast_clean")}
+            onCheckUpdate={() => {
+              setUpdateModalOpen(true);
+              void runUpdateCheck(true);
+            }}
+            onOpenUpdateModal={() => setUpdateModalOpen(true)}
             t={t}
           />
         )}
@@ -442,6 +536,21 @@ export function App() {
           <ShortcutsPage state={state} onToast={showToast} t={t} />
         )}
       </AppShell>
+
+      <UpdateModal
+        open={updateModalOpen}
+        currentVersion={appVersion}
+        info={updateInfo}
+        checking={checkingUpdate}
+        updating={updating}
+        progress={updateProgress}
+        error={updateError}
+        onClose={() => setUpdateModalOpen(false)}
+        onRecheck={() => void runUpdateCheck(true)}
+        onPerformUpdate={() => void handlePerformUpdate()}
+        onOpenExternal={(url) => void updaterBridge.openExternal(url)}
+        t={t}
+      />
 
       {/* Sonner-style Floating Toast */}
       <div

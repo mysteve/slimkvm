@@ -1,6 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { AppState, ClipboardPreview, PerfResponse } from "./types";
+import type {
+  AppState,
+  ClipboardPreview,
+  PerfResponse,
+  UpdateInfo,
+  UpdateProgress,
+} from "./types";
 
 interface BackendInfo {
   base_url: string;
@@ -242,6 +249,87 @@ export const windowBridge = {
       cb(await w.isMaximized());
     });
     return unlisten;
+  },
+};
+
+const demoProgressListeners = new Set<(p: UpdateProgress) => void>();
+
+// GitHub Upstream Release Self-Updater Bridge
+export const updaterBridge = {
+  async getVersion(): Promise<string> {
+    if (isTauriRuntime()) {
+      try {
+        return await invoke<string>("get_app_version");
+      } catch {
+        return "0.1.0";
+      }
+    }
+    return "0.1.0";
+  },
+  async checkForUpdate(): Promise<UpdateInfo> {
+    if (isTauriRuntime()) {
+      return await invoke<UpdateInfo>("check_for_update");
+    }
+    if (isPreviewDemo) {
+      await new Promise((r) => setTimeout(r, 380));
+      return {
+        current_version: "0.1.0",
+        latest_version: "0.2.0",
+        tag_name: "v0.2.0",
+        has_update: true,
+        install_mode: "portable",
+        release_url: "https://github.com/mysteve/slimkvm/releases/tag/v0.2.0",
+        published_at: "2026-12-02T01:36:00Z",
+        notes:
+          "- 新增上游 GitHub Releases 自动检测与一键校验更新\n- 优化多机远程桌面 60 FPS 硬件编码吞吐与剪贴板同步体验\n- 修复英文版 Windows 下 UTF-16 INI 主机名编码问题",
+        asset_name: "SlimKVM-v0.2.0-win64-portable.exe",
+        asset_url: "https://github.com/mysteve/slimkvm/releases/download/v0.2.0/SlimKVM-v0.2.0-win64-portable.exe",
+        asset_size: 6100480,
+        checksums_url: "https://github.com/mysteve/slimkvm/releases/download/v0.2.0/SHA256SUMS.txt",
+      };
+    }
+    throw new Error("Update check requires Tauri desktop runtime");
+  },
+  async performUpdate(info: UpdateInfo): Promise<void> {
+    if (isTauriRuntime()) {
+      await invoke("perform_update", { info });
+      return;
+    }
+    if (isPreviewDemo) {
+      const total = info.asset_size || 6100480;
+      for (let pct = 10; pct <= 100; pct += 15) {
+        const dl = Math.round((total * Math.min(100, pct)) / 100);
+        demoProgressListeners.forEach((fn) =>
+          fn({ stage: "downloading", downloaded: dl, total, percent: Math.min(100, pct) })
+        );
+        await new Promise((r) => setTimeout(r, 140));
+      }
+      demoProgressListeners.forEach((fn) =>
+        fn({ stage: "verifying", downloaded: total, total, percent: 100 })
+      );
+      await new Promise((r) => setTimeout(r, 320));
+      demoProgressListeners.forEach((fn) =>
+        fn({ stage: "installing", downloaded: total, total, percent: 100 })
+      );
+      return;
+    }
+    throw new Error("Update apply requires Tauri desktop runtime");
+  },
+  async onProgress(cb: (p: UpdateProgress) => void): Promise<() => void> {
+    if (isTauriRuntime()) {
+      return await listen<UpdateProgress>("update-progress", (ev) => cb(ev.payload));
+    }
+    demoProgressListeners.add(cb);
+    return () => {
+      demoProgressListeners.delete(cb);
+    };
+  },
+  async openExternal(url: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await invoke("open_external_url", { url });
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
   },
 };
 
