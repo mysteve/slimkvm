@@ -129,14 +129,20 @@ jobs:
           $ver = "${{ steps.ver.outputs.version }}"
           $isPre = ("${{ inputs.prerelease }}" -eq "true") -or ($tag -match '-')
 
-          # 1. Optional manual release summary (from workflow_dispatch input or annotated tag message)
+          # 1. Optional manual release summary (from workflow_dispatch input or GitHub annotated tag message)
           $customSummary = ""
           if ($env:INPUT_SUMMARY -and $env:INPUT_SUMMARY.Trim().Length -gt 0) {
             $customSummary = $env:INPUT_SUMMARY.Trim()
           } else {
-            $tagMsg = (git tag -l --format="%(contents)" $tag | Out-String).Trim()
-            if ($tagMsg -and ($tagMsg -ne "SlimKVM $tag") -and ($tagMsg -ne $tag)) {
-              $customSummary = $tagMsg
+            $refJson = gh api "repos/${{ github.repository }}/git/ref/tags/$tag" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $refJson) {
+              $refObj = ($refJson | ConvertFrom-Json).object
+              if ($refObj.type -eq "tag" -and $refObj.sha) {
+                $tagMsg = (gh api "repos/${{ github.repository }}/git/tags/$($refObj.sha)" --jq ".message" 2>$null | Out-String).Trim()
+                if ($tagMsg -and ($tagMsg -ne "SlimKVM $tag") -and ($tagMsg -ne $tag)) {
+                  $customSummary = $tagMsg
+                }
+              }
             }
           }
 
