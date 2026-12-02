@@ -8,10 +8,9 @@ import {
   useLocalRuntime,
   type ChatModelAdapter,
 } from "@assistant-ui/react";
-import { ArrowUp, Check, Copy, Lock } from "lucide-react";
+import { ArrowUp, Check, Copy, Lock, Send } from "lucide-react";
 import type { PairedPeer } from "../lib/types";
 import { cn } from "./ui/Primitives";
-import { SlimIcon } from "./ui/SlimIcon";
 
 interface ClipboardAssistantThreadProps {
   peers: PairedPeer[];
@@ -86,8 +85,8 @@ export function ClipboardAssistantThread({
         {!compact && (
           <ThreadPrimitive.Viewport className="aui-scroll mb-2.5 max-h-[146px] min-h-[76px] overflow-y-auto rounded-[11px] border border-[var(--aui-border)] bg-[var(--aui-surface)] px-3 py-2.5 space-y-2">
             <ThreadPrimitive.Empty>
-              <div className="flex flex-col items-center justify-center py-2.5 text-center text-[11.5px] text-[var(--aui-muted)] gap-1.5">
-                <SlimIcon name="clipboard" size={30} className="opacity-90" />
+              <div className="flex flex-col items-center justify-center py-3 text-center text-[11.5px] text-[var(--aui-muted)] gap-1">
+                <Send className="w-4 h-4 opacity-50" />
                 <span>{t("clip_stream_empty")}</span>
               </div>
             </ThreadPrimitive.Empty>

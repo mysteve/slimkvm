@@ -49,7 +49,7 @@ SlimKVM 是面向 Windows 10/11 的局域网点对点加密多机协同工具（
 ### 2.3 `apps/desktop/src`（前端 UI 与交互规范）
 - **设计系统一致性**：基于 `assistant-ui` 的极简高对比度 OKLCH 浅色/深色双主题（`globals.css`），侧边栏可折叠，无原生顶部 Banner。
 - **真实组件库要求**：剪贴板推送流与远程桌面悬浮抽屉必须使用真实 `@assistant-ui/react` 原语（要求 `>= 0.15.38`，避免 `0.11.x` 上游 `setGetInitializePromise` 未绑定 `this` 崩溃问题）。
-- **图标体系统一**：应用与功能图标统一通过 `src/components/ui/SlimIcon.tsx` 呈现（曜石磨砂玻璃 + 阳极氧化钛金属超椭圆风格），避免混入风格割裂的图标。
+- **图标体系统一**：界面内部图标统一使用 `lucide-react` 原生线性图标（与 `@assistant-ui/react` / Shadcn 极简风格保持一致），不在界面内混入高反差位图或拟物图标。
 - **双语同步**：任何新增可见文案必须同时补齐 `src/lib/i18n.ts` 中的 `zh` 与 `en` 键，不允许硬编码未国际化的界面文本。
 - **预览模式可用**：`src/lib/api.ts` 保留 `?demo=1` 纯浏览器演示模式，便于在无多台真机环境下进行自动化视觉回归验收。
 

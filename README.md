@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/desktop/src/assets/icons/app.png" width="76" height="76" alt="SlimKVM Logo" />
+  <img src="docs/assets/logo.png" width="76" height="76" alt="SlimKVM Logo" />
 </p>
 
 <h1 align="center">SlimKVM</h1>
@@ -72,8 +72,7 @@ slimkvm/
 │   └── desktop/                   # 【主程序】Tauri v2 桌面控制端
 │       ├── public/                # 静态图标（favicon）
 │       ├── src/                   # React 19 + Tailwind v4 + @assistant-ui/react 前端源码
-│       │   ├── assets/icons/      # 自定义应用与功能图标
-│       │   ├── components/        # 应用外壳、无边框顶栏、剪贴板推送流与通用 UI 组件
+│       │   ├── components/        # 应用外壳、无边框顶栏、更新弹窗、剪贴板推送流与通用 UI 组件
 │       │   ├── lib/               # API/Tauri 桥接、双语文案、键盘扫描码与类型定义
 │       │   ├── pages/             # 7 大功能页面（远程桌面、传输、监控、拓扑、设备、选项、快捷键）
 │       │   └── styles/            # 浅色/深色 OKLCH 主题样式
@@ -85,8 +84,7 @@ slimkvm/
 │       ├── tests/                 # 加密、协议、WIC、COM 虚拟文件等 16 项集成测试
 │       └── webui/                 # 极简独立版使用的内嵌单文件 WebUI
 ├── docs/
-│   └── assets/
-│       └── hero-banner.webp       # README 顶部 16:9 视觉宣传图
+│   └── assets/                    # README Logo 与 16:9 视觉宣传图
 ├── scripts/
 │   └── check_size.ps1             # 极简独立版体积与零 CRT 依赖检查脚本
 ├── .gitignore

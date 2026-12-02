@@ -5,6 +5,7 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
+  MonitorPlay,
   Paperclip,
   Play,
   Square,
@@ -15,7 +16,6 @@ import { SCANCODES } from "../lib/scancodes";
 import type { PairedPeer } from "../lib/types";
 import { ClipboardAssistantThread } from "../components/ClipboardAssistantThread";
 import { Button, TooltipIconButton, cn } from "../components/ui/Primitives";
-import { SlimIcon } from "../components/ui/SlimIcon";
 
 interface RemoteDesktopPageProps {
   peers: PairedPeer[];
@@ -380,7 +380,9 @@ export function RemoteDesktopPage({
         <>
           <div className="flex items-start justify-between gap-3 mb-3.5 flex-wrap">
             <div className="flex items-center gap-3 min-w-0">
-              <SlimIcon name="remote" size={38} />
+              <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+                <MonitorPlay className="w-[18px] h-[18px] stroke-[1.8]" />
+              </div>
               <div className="min-w-0">
                 <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
                   {t("rm_title")}
@@ -567,14 +569,8 @@ export function RemoteDesktopPage({
               backgroundSize: "100% 100%, 22px 22px",
             }}
           >
-            <div className="relative grid place-items-center mb-0.5">
-              <div className="absolute -inset-3 rounded-full bg-emerald-400/12 blur-xl" />
-              <SlimIcon
-                name="app"
-                size={68}
-                alt="SlimKVM"
-                className="relative drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)]"
-              />
+            <div className="w-[52px] h-[52px] rounded-[14px] bg-white/[0.06] border border-white/[0.11] grid place-items-center text-zinc-200">
+              <Monitor className="w-6 h-6" />
             </div>
             <div className="text-[14px] font-semibold text-zinc-100">{t("rm_empty_title")}</div>
             <p className="text-[12.5px] text-zinc-400 max-w-[490px] leading-relaxed">
@@ -656,7 +652,7 @@ export function RemoteDesktopPage({
           <div className="absolute right-3 bottom-3 w-[356px] max-w-[calc(100%-24px)] z-20 bg-[var(--aui-popover)] border border-[var(--aui-border-strong)] rounded-2xl p-3 shadow-2xl">
             <div className="flex items-center justify-between mb-2 px-0.5">
               <div className="flex items-center gap-2 min-w-0">
-                <SlimIcon name="clipboard" size={20} />
+                <Clipboard className="w-3.5 h-3.5 text-[var(--aui-muted)] shrink-0" />
                 <span className="text-[12.5px] font-semibold truncate">{t("clip_quick")}</span>
               </div>
               <TooltipIconButton sm tooltip="Close" onClick={() => setDrawerOpen(false)}>

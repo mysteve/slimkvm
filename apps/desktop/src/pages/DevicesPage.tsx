@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Monitor, Plus, Radio, RefreshCw, Shield } from "lucide-react";
 import type { DiscoveredPeer, PairedPeer } from "../lib/types";
 import { Badge, Button, Card, CardHeader, Modal, Switch, cn } from "../components/ui/Primitives";
-import { SlimIcon } from "../components/ui/SlimIcon";
 
 interface DevicesPageProps {
   discovered: DiscoveredPeer[];
@@ -46,7 +45,9 @@ export function DevicesPage({
     <div className="aui-page-enter">
       <div className="flex items-start justify-between gap-3 mb-3.5 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <SlimIcon name="devices" size={38} />
+          <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+            <Monitor className="w-[18px] h-[18px] stroke-[1.8]" />
+          </div>
           <div className="min-w-0">
             <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
               {t("dev_title")}

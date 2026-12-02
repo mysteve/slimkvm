@@ -2,7 +2,6 @@ import React from "react";
 import { Keyboard, Server } from "lucide-react";
 import type { AppState } from "../lib/types";
 import { Card, CardHeader, CopyButton } from "../components/ui/Primitives";
-import { SlimIcon } from "../components/ui/SlimIcon";
 
 interface ShortcutsPageProps {
   state: AppState | null;
@@ -29,7 +28,9 @@ export function ShortcutsPage({ state, onToast, t }: ShortcutsPageProps) {
   return (
     <div className="aui-page-enter">
       <div className="flex items-center gap-3 mb-3.5">
-        <SlimIcon name="shortcuts" size={38} />
+        <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+          <Keyboard className="w-[18px] h-[18px] stroke-[1.8]" />
+        </div>
         <div className="min-w-0">
           <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
             {t("hk_title")}

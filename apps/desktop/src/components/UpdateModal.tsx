@@ -1,17 +1,17 @@
 import React from "react";
 import {
+  AlertCircle,
   ArrowRight,
   CheckCircle2,
   Download,
   ExternalLink,
+  MonitorSmartphone,
   RefreshCw,
   ShieldCheck,
-  AlertCircle,
 } from "lucide-react";
 import { fmtBytes } from "../lib/i18n";
 import type { UpdateInfo, UpdateProgress } from "../lib/types";
 import { Badge, Button, Modal } from "./ui/Primitives";
-import { SlimIcon } from "./ui/SlimIcon";
 
 interface UpdateModalProps {
   open: boolean;
@@ -93,7 +93,9 @@ export function UpdateModal({
     >
       {/* Version Header Card */}
       <div className="p-3 rounded-xl border border-[var(--aui-border)] bg-[var(--aui-surface)] flex items-center gap-3">
-        <SlimIcon name="app" size={44} alt="SlimKVM" />
+        <div className="w-10 h-10 rounded-[10px] bg-[var(--aui-primary)] text-[var(--aui-primary-fg)] grid place-items-center shrink-0 shadow-2xs">
+          <MonitorSmartphone className="w-5 h-5 stroke-[1.9]" />
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <Badge className="tnum">

@@ -12,7 +12,6 @@ import { fmtBytes } from "../lib/i18n";
 import type { ClipboardPreview, PairedPeer, TransferRecord } from "../lib/types";
 import { ClipboardAssistantThread } from "../components/ClipboardAssistantThread";
 import { Badge, Button, Card, CardHeader, CopyButton, cn } from "../components/ui/Primitives";
-import { SlimIcon } from "../components/ui/SlimIcon";
 
 interface TransferClipboardPageProps {
   peers: PairedPeer[];
@@ -59,7 +58,9 @@ export function TransferClipboardPage({
     <div className="aui-page-enter">
       <div className="flex items-start justify-between gap-3 mb-3.5 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <SlimIcon name="clipboard" size={38} />
+          <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+            <Upload className="w-[18px] h-[18px] stroke-[1.8]" />
+          </div>
           <div className="min-w-0">
             <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
               {t("tf_title")}
@@ -127,11 +128,9 @@ export function TransferClipboardPage({
                 : "border-[var(--aui-border-strong)] bg-[var(--aui-surface)] text-[var(--aui-muted)] hover:border-[var(--aui-fg)] hover:bg-[var(--aui-surface-2)] hover:text-[var(--aui-fg)]"
             )}
           >
-            <SlimIcon
-              name="transfer"
-              size={44}
-              className="group-hover:-translate-y-0.5 transition-transform"
-            />
+            <div className="w-9.5 h-9.5 rounded-[10px] bg-[var(--aui-bg)] border border-[var(--aui-border)] grid place-items-center text-[var(--aui-fg)] shadow-2xs group-hover:-translate-y-0.5 transition-transform">
+              <Upload className="w-4.5 h-4.5" />
+            </div>
             <div className="font-semibold text-[var(--aui-fg)] text-[13px]">{t("drop_hint")}</div>
             <div className="text-[11.5px] max-w-[320px]">{t("drop_sub")}</div>
           </div>

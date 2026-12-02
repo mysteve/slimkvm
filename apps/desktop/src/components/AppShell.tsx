@@ -1,21 +1,28 @@
 import React from "react";
 import {
+  Activity,
   ArrowDownToLine,
   Copy,
   Globe,
+  Keyboard,
+  LayoutGrid,
   Lock,
   Minus,
+  Monitor,
+  MonitorPlay,
+  MonitorSmartphone,
   Moon,
   PanelLeft,
   Pause,
   RefreshCw,
+  SlidersHorizontal,
   Square,
   Sun,
+  Upload,
   X,
 } from "lucide-react";
 import type { AppState, Lang, TabId, UpdateInfo, UpdateProgress } from "../lib/types";
 import { Badge, TooltipIconButton, cn } from "./ui/Primitives";
-import { SlimIcon, type SlimIconName } from "./ui/SlimIcon";
 
 interface AppShellProps {
   activeTab: TabId;
@@ -50,28 +57,28 @@ interface AppShellProps {
 
 const NAV_GROUPS: {
   labelKey: string;
-  items: { id: TabId; labelKey: string; icon: SlimIconName }[];
+  items: { id: TabId; labelKey: string; icon: React.ComponentType<{ className?: string }> }[];
 }[] = [
   {
     labelKey: "grp_workspace",
     items: [
-      { id: "remote", labelKey: "nav_remote", icon: "remote" },
-      { id: "transfer", labelKey: "nav_transfer", icon: "clipboard" },
-      { id: "perf", labelKey: "nav_perf", icon: "perf" },
+      { id: "remote", labelKey: "nav_remote", icon: MonitorPlay },
+      { id: "transfer", labelKey: "nav_transfer", icon: Upload },
+      { id: "perf", labelKey: "nav_perf", icon: Activity },
     ],
   },
   {
     labelKey: "grp_mesh",
     items: [
-      { id: "layout", labelKey: "nav_layout", icon: "topology" },
-      { id: "devices", labelKey: "nav_devices", icon: "devices" },
+      { id: "layout", labelKey: "nav_layout", icon: LayoutGrid },
+      { id: "devices", labelKey: "nav_devices", icon: Monitor },
     ],
   },
   {
     labelKey: "grp_system",
     items: [
-      { id: "options", labelKey: "nav_options", icon: "options" },
-      { id: "shortcuts", labelKey: "nav_shortcuts", icon: "shortcuts" },
+      { id: "options", labelKey: "nav_options", icon: SlidersHorizontal },
+      { id: "shortcuts", labelKey: "nav_shortcuts", icon: Keyboard },
     ],
   },
 ];
@@ -153,9 +160,9 @@ export function AppShell({
           >
             <div
               data-tauri-drag-region
-              className="w-[34px] h-[34px] grid place-items-center shrink-0"
+              className="w-[30px] h-[30px] rounded-lg bg-[var(--aui-primary)] text-[var(--aui-primary-fg)] grid place-items-center shrink-0 shadow-2xs"
             >
-              <SlimIcon name="app" size={34} alt="SlimKVM" />
+              <MonitorSmartphone className="w-4 h-4 stroke-[2]" />
             </div>
             {!collapsed && (
               <div data-tauri-drag-region className="min-w-0 flex flex-col">
@@ -191,6 +198,7 @@ export function AppShell({
                   </div>
                 )}
                 {grp.items.map((item) => {
+                  const Icon = item.icon;
                   const active = activeTab === item.id;
                   const pill = getPill(item.id);
                   const label = t(item.labelKey);
@@ -201,23 +209,14 @@ export function AppShell({
                       title={collapsed ? label : undefined}
                       aria-label={label}
                       className={cn(
-                        "group relative flex items-center w-full rounded-lg border text-[13px] cursor-pointer whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aui-ring)]",
-                        collapsed ? "justify-center py-1.5 px-0 gap-0" : "gap-2.5 px-2 py-[6.5px]",
+                        "relative flex items-center w-full rounded-lg border text-[13px] cursor-pointer whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aui-ring)]",
+                        collapsed ? "justify-center py-2 px-0 gap-0" : "gap-2.5 px-2.5 py-[7.5px]",
                         active
                           ? "bg-[var(--aui-bg)] text-[var(--aui-fg)] font-semibold border-[var(--aui-border)] shadow-2xs"
                           : "bg-transparent text-[var(--aui-muted)] font-medium border-transparent hover:bg-[var(--aui-surface-2)] hover:text-[var(--aui-fg)]"
                       )}
                     >
-                      <SlimIcon
-                        name={item.icon}
-                        size={22}
-                        className={cn(
-                          "transition-all duration-150",
-                          active
-                            ? "opacity-100 scale-100"
-                            : "opacity-82 group-hover:opacity-100 group-hover:scale-[1.04]"
-                        )}
-                      />
+                      <Icon className="w-4 h-4 shrink-0 stroke-[1.8]" />
                       {!collapsed && <span className="flex-1 min-w-0 text-left truncate">{label}</span>}
                       {!collapsed && pill && (
                         <span
