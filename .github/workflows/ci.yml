@@ -1,0 +1,37 @@
+name: SlimKVM CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core-test-and-size:
+    name: Rust Core Tests & Zero-CRT Size Gate
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run core unit & integration tests
+        working-directory: crates/slimkvm-core
+        run: cargo test -- --nocapture
+      - name: Build standalone release & enforce size / zero-CRT gate
+        shell: pwsh
+        run: .\scripts\check_size.ps1 -WarnLimitBytes 358400 -HardLimitBytes 524288
+
+  desktop-frontend-build:
+    name: Tauri Desktop Frontend Build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install dependencies
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Type-check and build production bundle
+        working-directory: apps/desktop
+        run: npm run build

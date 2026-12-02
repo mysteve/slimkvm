@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+/* assistant-ui + shadcn/ui OKLCH Neutral Design Tokens */
+:root {
+  color-scheme: light;
+  --aui-sidebar: oklch(0.974 0.002 260);
+  --aui-bg: oklch(1 0 0);
+  --aui-surface: oklch(0.972 0.002 260);
+  --aui-surface-2: oklch(0.952 0.004 260);
+  --aui-popover: oklch(1 0 0);
+  --aui-fg: oklch(0.145 0.005 260);
+  --aui-muted: oklch(0.515 0.01 260);
+  --aui-primary: oklch(0.185 0.006 260);
+  --aui-primary-fg: oklch(0.985 0 0);
+  --aui-primary-hover: oklch(0.285 0.007 260);
+  --aui-border: oklch(0.905 0.004 260);
+  --aui-border-strong: oklch(0.83 0.006 260);
+  --aui-ring: oklch(0.185 0.006 260 / 0.16);
+  --aui-ok: oklch(0.55 0.16 152);
+  --aui-ok-soft: oklch(0.55 0.16 152 / 0.11);
+  --aui-info: oklch(0.55 0.19 258);
+  --aui-info-soft: oklch(0.55 0.19 258 / 0.11);
+  --aui-warn: oklch(0.64 0.16 70);
+  --aui-warn-soft: oklch(0.64 0.16 70 / 0.13);
+  --aui-danger: oklch(0.56 0.21 25);
+  --aui-danger-soft: oklch(0.56 0.21 25 / 0.10);
+  --aui-chart-1: #2563eb;
+  --aui-chart-2: #10b981;
+  --aui-chart-3: #f59e0b;
+  --aui-chart-4: #8b5cf6;
+  --aui-dot-grid: oklch(0.145 0.005 260 / 0.08);
+  --aui-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --aui-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --aui-sidebar: oklch(0.125 0.004 260);
+  --aui-bg: oklch(0.162 0.005 260);
+  --aui-surface: oklch(0.202 0.006 260);
+  --aui-surface-2: oklch(0.245 0.007 260);
+  --aui-popover: oklch(0.195 0.006 260);
+  --aui-fg: oklch(0.975 0.002 260);
+  --aui-muted: oklch(0.675 0.008 260);
+  --aui-primary: oklch(0.975 0.002 260);
+  --aui-primary-fg: oklch(0.145 0.005 260);
+  --aui-primary-hover: oklch(0.875 0.004 260);
+  --aui-border: oklch(1 0 0 / 0.09);
+  --aui-border-strong: oklch(1 0 0 / 0.16);
+  --aui-ring: oklch(0.975 0.002 260 / 0.22);
+  --aui-ok: oklch(0.71 0.17 152);
+  --aui-ok-soft: oklch(0.71 0.17 152 / 0.15);
+  --aui-info: oklch(0.69 0.18 258);
+  --aui-info-soft: oklch(0.69 0.18 258 / 0.16);
+  --aui-warn: oklch(0.77 0.15 74);
+  --aui-warn-soft: oklch(0.77 0.15 74 / 0.16);
+  --aui-danger: oklch(0.67 0.20 25);
+  --aui-danger-soft: oklch(0.67 0.20 25 / 0.16);
+  --aui-chart-1: #60a5fa;
+  --aui-chart-2: #34d399;
+  --aui-chart-3: #fbbf24;
+  --aui-chart-4: #a78bfa;
+  --aui-dot-grid: oklch(1 0 0 / 0.07);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  user-select: none;
+  font-family: var(--aui-font);
+  background: var(--aui-sidebar);
+  color: var(--aui-fg);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+input,
+select,
+textarea,
+code,
+.selectable {
+  user-select: text;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--aui-mono);
+}
+
+.aui-viewport {
+  container-type: inline-size;
+  container-name: vp;
+  scrollbar-width: thin;
+  scrollbar-color: var(--aui-border-strong) transparent;
+}
+
+.aui-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--aui-border-strong) transparent;
+}
+
+.aui-viewport::-webkit-scrollbar,
+.aui-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.aui-viewport::-webkit-scrollbar-track,
+.aui-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.aui-viewport::-webkit-scrollbar-thumb,
+.aui-scroll::-webkit-scrollbar-thumb {
+  background: var(--aui-border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.aui-viewport::-webkit-scrollbar-thumb:hover,
+.aui-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--aui-muted);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.aui-dot-stage {
+  background-color: var(--aui-surface);
+  background-image: radial-gradient(var(--aui-dot-grid) 1.25px, transparent 1.25px);
+  background-size: 16px 16px;
+}
+
+.aui-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+
+@container vp (max-width: 860px) {
+  .aui-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container vp (max-width: 460px) {
+  .aui-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aui-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+@container vp (max-width: 680px) {
+  .aui-grid2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aui-topo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 138px);
+  gap: 12px;
+}
+
+@container vp (max-width: 680px) {
+  .aui-topo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, 126px);
+  }
+}
+
+.aui-opt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 22px;
+}
+
+@container vp (max-width: 640px) {
+  .aui-opt-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aui-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@container vp (max-width: 600px) {
+  .aui-kv-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aui-select {
+  height: 28px;
+  padding: 0 22px 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--aui-border);
+  background: var(--aui-bg);
+  color: var(--aui-fg);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.aui-select:hover {
+  border-color: var(--aui-border-strong);
+}
+
+.aui-select:focus {
+  border-color: var(--aui-fg);
+  box-shadow: 0 0 0 3px var(--aui-ring);
+}
+
+.aui-select option {
+  background: var(--aui-popover);
+  color: var(--aui-fg);
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--aui-border-strong);
+  border-bottom-width: 2px;
+  background: var(--aui-surface);
+  color: var(--aui-fg);
+  font-family: var(--aui-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@keyframes auiFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.aui-page-enter {
+  animation: auiFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes auiPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--aui-ok-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+.aui-dot-pulse {
+  animation: auiPulse 2s infinite;
+}
+
+html.no-trans *,
+html.no-trans *::before,
+html.no-trans *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

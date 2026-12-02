@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SlimKVM</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181b'/%3E%3Crect x='6' y='8' width='20' height='12.5' rx='2.2' fill='none' stroke='%23fafafa' stroke-width='2'/%3E%3Cline x1='16' y1='8.5' x2='16' y2='20' stroke='%23fafafa' stroke-width='1.8' opacity='.7'/%3E%3Cline x1='11.5' y1='24' x2='20.5' y2='24' stroke='%23fafafa' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* assistant-ui + shadcn/ui OKLCH Neutral Design Tokens */
+:root{
+  color-scheme:light;
+  --aui-sidebar:oklch(0.974 0.002 260);
+  --aui-bg:oklch(1 0 0);
+  --aui-surface:oklch(0.972 0.002 260);
+  --aui-surface-2:oklch(0.954 0.004 260);
+  --aui-popover:oklch(1 0 0);
+  --aui-fg:oklch(0.145 0.005 260);
+  --aui-muted:oklch(0.515 0.01 260);
+  --aui-primary:oklch(0.185 0.006 260);
+  --aui-primary-fg:oklch(0.985 0 0);
+  --aui-primary-hover:oklch(0.285 0.007 260);
+  --aui-border:oklch(0.905 0.004 260);
+  --aui-border-strong:oklch(0.83 0.006 260);
+  --aui-ring:oklch(0.185 0.006 260 / 0.16);
+  --aui-ok:oklch(0.55 0.16 152);
+  --aui-ok-soft:oklch(0.55 0.16 152 / 0.11);
+  --aui-info:oklch(0.55 0.19 258);
+  --aui-info-soft:oklch(0.55 0.19 258 / 0.11);
+  --aui-warn:oklch(0.64 0.16 70);
+  --aui-warn-soft:oklch(0.64 0.16 70 / 0.13);
+  --aui-danger:oklch(0.56 0.21 25);
+  --aui-danger-soft:oklch(0.56 0.21 25 / 0.10);
+  --aui-chart-1:#2563eb;
+  --aui-chart-2:#10b981;
+  --aui-chart-3:#f59e0b;
+  --aui-chart-4:#8b5cf6;
+  --aui-shadow-xs:0 1px 2px oklch(0.145 0.005 260 / 0.05);
+  --aui-shadow-sm:0 1px 3px oklch(0.145 0.005 260 / 0.07),0 1px 2px -1px oklch(0.145 0.005 260 / 0.05);
+  --aui-shadow-md:0 8px 24px -4px oklch(0.145 0.005 260 / 0.10),0 2px 6px -2px oklch(0.145 0.005 260 / 0.05);
+  --aui-shadow-lg:0 20px 44px -10px oklch(0.145 0.005 260 / 0.22);
+  --aui-dot-grid:oklch(0.145 0.005 260 / 0.08);
+  --aui-radius-sm:6px;
+  --aui-radius:8px;
+  --aui-radius-lg:12px;
+  --aui-radius-xl:16px;
+  --aui-ease:cubic-bezier(0.16,1,0.3,1);
+  --aui-font:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;
+  --aui-mono:"Cascadia Code","JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --aui-sidebar:oklch(0.125 0.004 260);
+  --aui-bg:oklch(0.162 0.005 260);
+  --aui-surface:oklch(0.202 0.006 260);
+  --aui-surface-2:oklch(0.245 0.007 260);
+  --aui-popover:oklch(0.195 0.006 260);
+  --aui-fg:oklch(0.975 0.002 260);
+  --aui-muted:oklch(0.675 0.008 260);
+  --aui-primary:oklch(0.975 0.002 260);
+  --aui-primary-fg:oklch(0.145 0.005 260);
+  --aui-primary-hover:oklch(0.875 0.004 260);
+  --aui-border:oklch(1 0 0 / 0.09);
+  --aui-border-strong:oklch(1 0 0 / 0.16);
+  --aui-ring:oklch(0.975 0.002 260 / 0.22);
+  --aui-ok:oklch(0.71 0.17 152);
+  --aui-ok-soft:oklch(0.71 0.17 152 / 0.15);
+  --aui-info:oklch(0.69 0.18 258);
+  --aui-info-soft:oklch(0.69 0.18 258 / 0.16);
+  --aui-warn:oklch(0.77 0.15 74);
+  --aui-warn-soft:oklch(0.77 0.15 74 / 0.16);
+  --aui-danger:oklch(0.67 0.20 25);
+  --aui-danger-soft:oklch(0.67 0.20 25 / 0.16);
+  --aui-chart-1:#60a5fa;
+  --aui-chart-2:#34d399;
+  --aui-chart-3:#fbbf24;
+  --aui-chart-4:#a78bfa;
+  --aui-shadow-xs:0 1px 2px rgba(0,0,0,.28);
+  --aui-shadow-sm:0 1px 4px rgba(0,0,0,.35);
+  --aui-shadow-md:0 10px 28px -4px rgba(0,0,0,.48);
+  --aui-shadow-lg:0 24px 52px -12px rgba(0,0,0,.68);
+  --aui-dot-grid:oklch(1 0 0 / 0.07);
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+input,select,textarea,code,.selectable{user-select:text}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:var(--aui-font);background:var(--aui-sidebar);color:var(--aui-fg);
+  font-size:13.5px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+.tnum{font-variant-numeric:tabular-nums;font-family:var(--aui-mono)}
+
+/* App Shell: assistant-ui ThreadListSidebar + SidebarInset */
+.aui-shell{display:flex;height:100vh;width:100vw;overflow:hidden;background:var(--aui-sidebar)}
+.aui-sidebar{
+  width:236px;flex-shrink:0;display:flex;flex-direction:column;
+  padding:12px 10px 10px;gap:2px;transition:width .22s var(--aui-ease),padding .22s var(--aui-ease);
+  overflow:hidden;
+}
+.aui-shell.collapsed .aui-sidebar{width:62px;padding:12px 8px 10px}
+.aui-brand{
+  display:flex;align-items:center;gap:10px;padding:4px 6px 10px;min-height:44px;overflow:hidden;
+}
+.aui-brand-mark{
+  width:30px;height:30px;border-radius:8px;background:var(--aui-primary);color:var(--aui-primary-fg);
+  display:grid;place-items:center;flex-shrink:0;box-shadow:var(--aui-shadow-xs);
+  transition:transform .16s var(--aui-ease);
+}
+.aui-brand-mark:hover{transform:scale(1.04)}
+.aui-brand-text{min-width:0;display:flex;flex-direction:column;transition:opacity .15s}
+.aui-brand-name{font-size:14px;font-weight:650;letter-spacing:-0.02em;line-height:1.2;display:flex;align-items:center;gap:6px}
+.aui-brand-sub{font-size:11px;color:var(--aui-muted);line-height:1.2;margin-top:1px;white-space:nowrap}
+.aui-shell.collapsed .aui-brand{justify-content:center;padding:4px 0 10px}
+.aui-shell.collapsed .aui-brand-text{display:none}
+
+.aui-nav-scroll{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:2px;padding:2px 0;scrollbar-width:none}
+.aui-nav-scroll::-webkit-scrollbar{display:none}
+.aui-nav-label{
+  font-size:10.5px;font-weight:600;color:var(--aui-muted);letter-spacing:.03em;text-transform:uppercase;
+  padding:10px 10px 4px;white-space:nowrap;overflow:hidden;
+}
+.aui-nav-label:first-child{padding-top:4px}
+.aui-shell.collapsed .aui-nav-label{height:10px;padding:0;margin:4px 10px;border-bottom:1px solid var(--aui-border);font-size:0;opacity:.7}
+.aui-shell.collapsed .aui-nav-label:first-child{display:none}
+
+.aui-nav-item{
+  position:relative;display:flex;align-items:center;gap:9px;width:100%;
+  padding:7.5px 10px;border-radius:var(--aui-radius);border:1px solid transparent;
+  background:transparent;color:var(--aui-muted);font:inherit;font-size:13px;font-weight:500;
+  cursor:pointer;text-align:left;white-space:nowrap;
+  transition:background .14s,color .14s,border-color .14s,box-shadow .14s;
+}
+.aui-nav-item svg{width:16px;height:16px;flex-shrink:0;stroke-width:1.8}
+.aui-nav-item:hover{background:var(--aui-surface-2);color:var(--aui-fg)}
+.aui-nav-item:focus-visible{outline:none;box-shadow:0 0 0 2px var(--aui-ring)}
+.aui-nav-item.active{
+  background:var(--aui-bg);color:var(--aui-fg);font-weight:600;
+  border-color:var(--aui-border);box-shadow:var(--aui-shadow-xs);
+}
+.aui-nav-item .nav-lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.aui-nav-pill{
+  font-size:10.5px;font-weight:600;font-family:var(--aui-mono);font-variant-numeric:tabular-nums;
+  padding:1px 6px;border-radius:999px;background:var(--aui-surface-2);color:var(--aui-muted);
+  border:1px solid var(--aui-border);line-height:1.45;
+}
+.aui-nav-pill.live{background:var(--aui-ok-soft);color:var(--aui-ok);border-color:transparent}
+.aui-nav-pill.warn{background:var(--aui-warn-soft);color:var(--aui-warn);border-color:transparent}
+.aui-nav-pill:empty{display:none}
+.aui-shell.collapsed .aui-nav-item{justify-content:center;padding:8px 0;gap:0}
+.aui-shell.collapsed .aui-nav-item .nav-lbl,.aui-shell.collapsed .aui-nav-pill{display:none}
+.aui-shell.collapsed .aui-nav-item[data-dot="1"]::after{
+  content:"";position:absolute;top:6px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--aui-ok);
+}
+
+/* Sidebar Footer Status Card */
+.aui-sidebar-foot{padding-top:8px;border-top:1px solid var(--aui-border);display:flex;flex-direction:column;gap:6px}
+.aui-status-box{
+  background:var(--aui-bg);border:1px solid var(--aui-border);border-radius:10px;
+  padding:9px 10px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--aui-shadow-xs);
+}
+.aui-status-row{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;min-width:0}
+.aui-status-row #stText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--aui-muted);flex-shrink:0;transition:background .2s,box-shadow .2s}
+.dot.ok{background:var(--aui-ok);box-shadow:0 0 0 3px var(--aui-ok-soft)}
+.dot.remote{background:var(--aui-info);box-shadow:0 0 0 3px var(--aui-info-soft)}
+.dot.err{background:var(--aui-danger);box-shadow:0 0 0 3px var(--aui-danger-soft)}
+.dot.pulse{animation:auiPulse 2s infinite}
+@keyframes auiPulse{0%,100%{box-shadow:0 0 0 3px var(--aui-ok-soft)}50%{box-shadow:0 0 0 6px transparent}}
+
+.aui-quick-row{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.aui-chip{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  padding:5px 7px;border-radius:7px;border:1px solid var(--aui-border);
+  background:var(--aui-surface);color:var(--aui-muted);font:inherit;font-size:11.5px;font-weight:500;
+  cursor:pointer;transition:.14s;white-space:nowrap;overflow:hidden;
+}
+.aui-chip svg{width:12.5px;height:12.5px;flex-shrink:0}
+.aui-chip:hover{color:var(--aui-fg);border-color:var(--aui-border-strong);background:var(--aui-surface-2)}
+.aui-chip.on{background:var(--aui-warn-soft);border-color:oklch(0.66 0.16 70 / 0.4);color:var(--aui-warn);font-weight:600}
+.aui-shell.collapsed .aui-status-box{padding:6px;gap:6px;align-items:center}
+.aui-shell.collapsed .aui-status-row{justify-content:center}
+.aui-shell.collapsed .aui-status-row #stText{display:none}
+.aui-shell.collapsed .aui-quick-row{grid-template-columns:1fr;width:100%}
+.aui-shell.collapsed .aui-chip{padding:6px 0}
+.aui-shell.collapsed .aui-chip span{display:none}
+
+/* SidebarInset Main Canvas & Integrated Frameless Window Chrome */
+.aui-inset{
+  flex:1;min-width:0;display:flex;flex-direction:column;
+  margin:8px 8px 8px 0;background:var(--aui-bg);border:1px solid var(--aui-border);
+  border-radius:14px;box-shadow:var(--aui-shadow-sm);overflow:hidden;
+  transition:margin .16s var(--aui-ease),border-radius .16s var(--aui-ease);
+}
+body.native-win .aui-inset{margin:6px 6px 6px 0;border-radius:12px}
+body.native-win.win-max .aui-inset{margin:0;border-radius:0;border-top:none;border-right:none;border-bottom:none;box-shadow:none}
+body.native-win .aui-brand{padding-top:4px;cursor:default}
+@media(max-width:720px){
+  .aui-inset{margin:0;border-radius:0;border:none;border-left:1px solid var(--aui-border)}
+}
+.aui-topbar{
+  height:46px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:0 12px 0 14px;border-bottom:1px solid var(--aui-border);background:var(--aui-bg);
+}
+.aui-topbar-l,.aui-topbar-r{display:flex;align-items:center;gap:7px;min-width:0}
+.aui-topbar-drag{flex:1;align-self:stretch;min-width:16px}
+.aui-win-ctrls{display:none;align-items:center;gap:2px;margin-left:2px}
+body.native-win .aui-win-ctrls{display:flex}
+.aui-win-btn{
+  width:32px;height:28px;border-radius:7px;border:none;background:transparent;
+  color:var(--aui-muted);display:inline-grid;place-items:center;cursor:pointer;
+  transition:background .12s,color .12s;flex-shrink:0;
+}
+.aui-win-btn svg{width:13px;height:13px;stroke-width:1.75}
+.aui-win-btn:hover{background:var(--aui-surface-2);color:var(--aui-fg)}
+.aui-win-btn.close:hover{background:#e81123;color:#fff}
+.aui-win-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--aui-ring)}
+
+/* Native Frameless Fullscreen Remote Desktop Mode */
+body.rm-fs .aui-sidebar,body.rm-fs .aui-topbar,body.rm-fs #pg-remote .pg-head,body.rm-fs #pg-remote .aui-rm-bar{display:none!important}
+body.rm-fs .aui-inset{margin:0!important;border:none!important;border-radius:0!important}
+body.rm-fs .aui-viewport{padding:0!important;overflow:hidden!important}
+body.rm-fs #pg-remote{max-width:none!important;height:100vh!important;margin:0!important}
+body.rm-fs .rm-wrap{height:100vh!important;min-height:100vh!important;border:none!important;border-radius:0!important;background:#000!important}
+.aui-sep-v{width:1px;height:16px;background:var(--aui-border);flex-shrink:0}
+.aui-crumb{display:flex;align-items:center;gap:6px;font-size:13px;min-width:0;white-space:nowrap}
+.aui-crumb-root{color:var(--aui-muted);font-weight:500}
+.aui-crumb-slash{color:var(--aui-border-strong)}
+.aui-crumb-cur{font-weight:600;color:var(--aui-fg);overflow:hidden;text-overflow:ellipsis}
+
+/* TooltipIconButton Primitive */
+.aui-icon-btn{
+  width:30px;height:30px;border-radius:var(--aui-radius);border:1px solid transparent;
+  background:transparent;color:var(--aui-muted);display:inline-grid;place-items:center;
+  cursor:pointer;transition:background .14s,color .14s,border-color .14s,transform .1s;flex-shrink:0;
+}
+.aui-icon-btn svg{width:15.5px;height:15.5px;stroke-width:1.85}
+.aui-icon-btn:hover{background:var(--aui-surface-2);color:var(--aui-fg)}
+.aui-icon-btn:active{transform:scale(.95)}
+.aui-icon-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--aui-ring)}
+.aui-icon-btn.bordered{border-color:var(--aui-border);background:var(--aui-bg)}
+.aui-icon-btn.bordered:hover{border-color:var(--aui-border-strong);background:var(--aui-surface)}
+.aui-icon-btn.active,.aui-icon-btn.bordered.active{background:var(--aui-primary);color:var(--aui-primary-fg);border-color:var(--aui-primary)}
+.aui-icon-btn.active:hover,.aui-icon-btn.bordered.active:hover{background:var(--aui-primary-hover);color:var(--aui-primary-fg);border-color:var(--aui-primary-hover)}
+.aui-icon-btn.sm{width:26px;height:26px;border-radius:6px}
+.aui-icon-btn.sm svg{width:13.5px;height:13.5px}
+
+/* Viewport & Page Rhythm */
+.aui-viewport{flex:1;overflow-y:auto;overflow-x:hidden;padding:18px 22px 24px;container-type:inline-size;container-name:vp;scrollbar-width:thin;scrollbar-color:var(--aui-border-strong) transparent}
+.aui-viewport::-webkit-scrollbar,.aui-clip-body::-webkit-scrollbar{width:7px;height:7px}
+.aui-viewport::-webkit-scrollbar-track,.aui-clip-body::-webkit-scrollbar-track{background:transparent}
+.aui-viewport::-webkit-scrollbar-thumb,.aui-clip-body::-webkit-scrollbar-thumb{background:var(--aui-border-strong);border-radius:999px;border:2px solid transparent;background-clip:content-box}
+.aui-viewport::-webkit-scrollbar-thumb:hover,.aui-clip-body::-webkit-scrollbar-thumb:hover{background:var(--aui-muted);border:2px solid transparent;background-clip:content-box}
+.page{display:none;max-width:1040px;margin:0 auto;animation:auiEnter .16s var(--aui-ease)}
+.page.active{display:block}
+@keyframes auiEnter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.pg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.pg-head h2{font-size:18px;font-weight:650;letter-spacing:-0.025em;line-height:1.25;text-wrap:pretty}
+.pg-sub{font-size:12.5px;color:var(--aui-muted);margin-top:3px;text-wrap:pretty}
+.actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+
+/* Buttons (assistant-ui / shadcn variants) */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:32px;padding:0 12px;border-radius:var(--aui-radius);
+  border:1px solid var(--aui-border);background:var(--aui-bg);color:var(--aui-fg);
+  font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;
+  box-shadow:var(--aui-shadow-xs);transition:background .14s,border-color .14s,color .14s,transform .1s,box-shadow .14s;
+}
+.btn svg{width:14px;height:14px;flex-shrink:0;stroke-width:1.9}
+.btn:hover{background:var(--aui-surface);border-color:var(--aui-border-strong)}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--aui-ring)}
+.btn.primary{
+  background:var(--aui-primary);border-color:var(--aui-primary);color:var(--aui-primary-fg);
+}
+.btn.primary:hover{background:var(--aui-primary-hover);border-color:var(--aui-primary-hover)}
+.btn.ghost{background:transparent;border-color:transparent;box-shadow:none;color:var(--aui-muted)}
+.btn.ghost:hover{background:var(--aui-surface-2);color:var(--aui-fg)}
+.btn.danger{color:var(--aui-danger);border-color:oklch(0.56 0.21 25 / 0.26);background:var(--aui-bg)}
+.btn.danger:hover{background:var(--aui-danger-soft);border-color:var(--aui-danger)}
+.btn.danger-solid{background:var(--aui-danger);border-color:var(--aui-danger);color:#fff}
+.btn.danger-solid:hover{filter:brightness(1.08)}
+.btn.sm{height:27px;padding:0 9px;font-size:11.8px;border-radius:7px}
+.btn.pill{border-radius:999px}
+
+/* Cards & Badges */
+.card{
+  min-width:0;background:var(--aui-bg);border:1px solid var(--aui-border);border-radius:var(--aui-radius-lg);
+  padding:15px 16px;box-shadow:var(--aui-shadow-xs);margin-bottom:13px;
+}
+.card-title{
+  font-size:13px;font-weight:650;letter-spacing:-0.01em;margin-bottom:12px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+.card-title-l{display:flex;align-items:center;gap:7px}
+.card-title-l svg{width:15px;height:15px;color:var(--aui-muted);stroke-width:1.9}
+.badge{
+  display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;
+  font-size:11px;font-weight:600;line-height:1.45;
+  background:var(--aui-surface);color:var(--aui-muted);border:1px solid var(--aui-border);
+  white-space:nowrap;
+}
+.badge.ok{background:var(--aui-ok-soft);color:var(--aui-ok);border-color:transparent}
+.badge.info{background:var(--aui-info-soft);color:var(--aui-info);border-color:transparent}
+.badge.warn{background:var(--aui-warn-soft);color:var(--aui-warn);border-color:transparent}
+.badge.danger{background:var(--aui-danger-soft);color:var(--aui-danger);border-color:transparent}
+.badge.solid{background:var(--aui-primary);color:var(--aui-primary-fg);border-color:transparent}
+
+/* Form Controls */
+.inp,select.inp{
+  height:32px;background:var(--aui-bg);color:var(--aui-fg);border:1px solid var(--aui-border);
+  border-radius:var(--aui-radius);padding:0 10px;font:inherit;font-size:12.5px;outline:none;
+  box-shadow:var(--aui-shadow-xs);transition:border-color .14s,box-shadow .14s,background .14s;
+}
+select.inp{
+  cursor:pointer;padding-right:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+select.inp option{background:var(--aui-popover);color:var(--aui-fg)}
+.inp:hover{border-color:var(--aui-border-strong)}
+.inp:focus{border-color:var(--aui-fg);box-shadow:0 0 0 3px var(--aui-ring)}
+.inp.num{width:88px;text-align:right;font-family:var(--aui-mono);font-variant-numeric:tabular-nums}
+.inp.sm{height:28px;font-size:12px;padding:0 8px}
+select.inp.sm{padding-right:20px}
+.inp-unit{display:inline-flex;align-items:center;gap:6px}
+.inp-unit span{font-size:11.5px;color:var(--aui-muted);font-family:var(--aui-mono)}
+
+/* Remote Desktop Toolbar, Stage & Floating ActionBar HUD */
+.aui-rm-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:8px 10px;margin-bottom:10px;border-radius:var(--aui-radius-lg);
+  background:var(--aui-surface);border:1px solid var(--aui-border);
+}
+.aui-rm-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.aui-rm-tools{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.rm-wrap{
+  position:relative;background:#09090b;border:1px solid var(--aui-border-strong);border-radius:var(--aui-radius-lg);
+  overflow:hidden;min-height:380px;height:calc(100vh - 236px);display:flex;align-items:center;
+  justify-content:center;outline:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);
+}
+.rm-wrap:fullscreen{width:100vw;height:100vh;border-radius:0;border:none;background:#000}
+.rm-wrap.drop-active{box-shadow:inset 0 0 0 2.5px var(--aui-info)}
+.rm-wrap.drop-active::after{
+  content:"";position:absolute;inset:10px;border:1.5px dashed var(--aui-info);border-radius:10px;
+  background:oklch(0.55 0.19 258 / 0.10);pointer-events:none;z-index:11;
+}
+#rmCanvas{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;display:block;outline:none;cursor:default}
+.rm-placeholder{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;color:#a1a1aa;text-align:center;padding:28px;pointer-events:none;
+  background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.045) 0%,transparent 58%),
+             radial-gradient(rgba(255,255,255,.08) 1px,transparent 1px);
+  background-size:100% 100%,22px 22px;
+}
+.rm-empty-ico{
+  width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.11);display:grid;place-items:center;color:#e4e4e7;
+}
+.rm-empty-title{font-size:14px;font-weight:600;color:#f4f4f5;letter-spacing:-0.01em}
+.rm-empty-sub{font-size:12.5px;color:#a1a1aa;max-width:490px;line-height:1.55;text-wrap:pretty}
+.rm-empty-pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px}
+.rm-empty-pill{
+  font-size:11px;font-family:var(--aui-mono);color:#d4d4d8;padding:3px 9px;border-radius:999px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+}
+
+/* Floating ActionBar HUD (assistant-ui floating pill) */
+.rm-hud{
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(15,15,18,.82);backdrop-filter:blur(14px) saturate(140%);color:#fafafa;
+  border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:4px 6px 4px 10px;
+  display:flex;align-items:center;flex-wrap:nowrap;gap:3px;font-size:12px;
+  white-space:nowrap;max-width:calc(100% - 20px);box-shadow:0 12px 32px rgba(0,0,0,.45);
+  opacity:.32;transition:opacity .2s var(--aui-ease),transform .2s var(--aui-ease);
+}
+.rm-hud:hover,.rm-hud:focus-within{opacity:.98}
+.hud-peer{display:flex;align-items:center;gap:6px;padding-right:6px;max-width:140px}
+#hudPeerName{font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud-div{width:1px;height:14px;background:rgba(255,255,255,.16);margin:0 3px;flex-shrink:0}
+.hud-btn{
+  display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;
+  background:transparent;border:none;color:#e4e4e7;border-radius:999px;
+  font-size:11.5px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;
+  transition:background .14s,color .14s;
+}
+.hud-btn svg{width:13px;height:13px;stroke-width:2}
+.hud-btn:hover{background:rgba(255,255,255,.14);color:#fff}
+.hud-btn.danger{background:rgba(239,68,68,.24);color:#fecaca;margin-left:2px}
+.hud-btn.danger:hover{background:#dc2626;color:#fff}
+
+.rm-perf-pill{
+  position:absolute;bottom:12px;left:12px;z-index:9;
+  background:rgba(15,15,18,.78);backdrop-filter:blur(10px);color:#e4e4e7;
+  border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 10px;
+  font-family:var(--aui-mono);font-variant-numeric:tabular-nums;font-size:11px;
+  line-height:1.4;pointer-events:none;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;
+}
+
+/* Slide-over Clipboard Drawer inside Remote Stage */
+.rm-drawer{
+  position:absolute;right:12px;bottom:12px;width:348px;max-width:calc(100% - 24px);z-index:14;
+  background:var(--aui-popover);border:1px solid var(--aui-border-strong);border-radius:16px;padding:12px;
+  box-shadow:var(--aui-shadow-lg);opacity:0;transform:translateY(10px) scale(.98);pointer-events:none;
+  transition:opacity .18s var(--aui-ease),transform .18s var(--aui-ease);
+}
+.rm-drawer.open{opacity:1;transform:none;pointer-events:auto}
+.rm-drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 2px}
+.rm-drawer-head span{font-size:12.5px;font-weight:650}
+
+/* assistant-ui Composer Primitive (Clipboard Push) */
+.aui-composer{
+  display:flex;flex-direction:column;border-radius:var(--aui-radius-xl);
+  border:1px solid var(--aui-border-strong);background:var(--aui-surface);
+  padding:10px 12px 8px;transition:border-color .16s,box-shadow .16s,background .16s;
+}
+.aui-composer:focus-within{
+  border-color:var(--aui-fg);background:var(--aui-bg);box-shadow:0 0 0 3px var(--aui-ring);
+}
+.aui-composer textarea{
+  width:100%;min-height:76px;max-height:180px;resize:vertical;border:none;outline:none;
+  background:transparent;color:var(--aui-fg);font:inherit;font-size:13px;line-height:1.5;
+}
+.aui-composer.compact textarea{min-height:62px}
+.aui-composer textarea::placeholder{color:var(--aui-muted)}
+.aui-composer-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-top:8px;padding-top:8px;border-top:1px solid var(--aui-border);
+}
+.aui-composer-meta{display:flex;align-items:center;gap:6px;min-width:0;flex:1;flex-wrap:wrap}
+.aui-composer-hint{font-size:11px;color:var(--aui-muted);font-family:var(--aui-mono);white-space:nowrap}
+.aui-send-btn{
+  width:30px;height:30px;border-radius:999px;border:none;
+  background:var(--aui-primary);color:var(--aui-primary-fg);
+  display:inline-grid;place-items:center;cursor:pointer;flex-shrink:0;
+  transition:transform .14s var(--aui-ease),background .14s,opacity .14s;
+}
+.aui-send-btn svg{width:15px;height:15px;stroke-width:2.2}
+.aui-send-btn:hover{background:var(--aui-primary-hover);transform:scale(1.05)}
+.aui-send-btn:active{transform:scale(.94)}
+.aui-send-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--aui-bg),0 0 0 4px var(--aui-fg)}
+
+/* Dropzone & Attachment-style Transfer Cards */
+.aui-dropzone{
+  border:1.5px dashed var(--aui-border-strong);border-radius:var(--aui-radius-lg);
+  padding:22px 16px;text-align:center;background:var(--aui-surface);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--aui-muted);
+  transition:border-color .16s,background .16s,color .16s,transform .16s;
+}
+.aui-dropzone-ico{
+  width:38px;height:38px;border-radius:10px;background:var(--aui-bg);border:1px solid var(--aui-border);
+  display:grid;place-items:center;color:var(--aui-fg);box-shadow:var(--aui-shadow-xs);transition:transform .18s var(--aui-ease);
+}
+.aui-dropzone:hover,.aui-dropzone.over{
+  border-color:var(--aui-fg);background:var(--aui-surface-2);color:var(--aui-fg);
+}
+.aui-dropzone:hover .aui-dropzone-ico,.aui-dropzone.over .aui-dropzone-ico{transform:translateY(-2px)}
+.aui-attach-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.aui-attach{
+  padding:10px 12px;border-radius:11px;border:1px solid var(--aui-border);background:var(--aui-surface);
+  display:flex;align-items:center;gap:10px;transition:border-color .14s,background .14s;
+}
+.aui-attach:hover{border-color:var(--aui-border-strong);background:var(--aui-bg)}
+.aui-attach-ico{
+  width:34px;height:34px;border-radius:9px;background:var(--aui-bg);border:1px solid var(--aui-border);
+  display:grid;place-items:center;flex-shrink:0;color:var(--aui-fg);
+}
+.aui-attach-ico.up{color:var(--aui-info);background:var(--aui-info-soft);border-color:transparent}
+.aui-attach-ico.dn{color:var(--aui-ok);background:var(--aui-ok-soft);border-color:transparent}
+.aui-attach-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.aui-attach-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.aui-attach-name{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aui-attach-sub{font-size:11px;color:var(--aui-muted);display:flex;align-items:center;gap:6px}
+.prog-bar{height:4px;border-radius:999px;background:var(--aui-border);overflow:hidden}
+.prog-fill{height:100%;border-radius:999px;background:var(--aui-primary);transition:width .2s var(--aui-ease)}
+.prog-fill.ok{background:var(--aui-ok)}
+.prog-fill.danger{background:var(--aui-danger)}
+
+/* Clipboard Live Preview Box */
+.aui-clip-box{
+  border:1px solid var(--aui-border);border-radius:11px;background:var(--aui-surface);
+  overflow:hidden;margin-bottom:12px;
+}
+.aui-clip-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:7px 10px;border-bottom:1px solid var(--aui-border);background:var(--aui-bg);
+}
+.aui-clip-meta{font-size:11.5px;color:var(--aui-muted);font-family:var(--aui-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aui-clip-body{
+  padding:10px 12px;font-size:12.5px;line-height:1.55;min-height:66px;max-height:104px;
+  overflow:auto;white-space:pre-wrap;word-break:break-word;color:var(--aui-fg);
+}
+
+/* Telemetry KPI Cards & SVG Sparklines */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:13px}
+@container vp (max-width:860px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container vp (max-width:460px){.kpi-grid{grid-template-columns:1fr}}
+.kpi{
+  min-width:0;background:var(--aui-bg);border:1px solid var(--aui-border);border-radius:var(--aui-radius-lg);
+  padding:13px 14px 11px;box-shadow:var(--aui-shadow-xs);display:flex;flex-direction:column;
+  transition:border-color .15s;
+}
+.kpi:hover{border-color:var(--aui-border-strong)}
+.kpi-k{font-size:11.5px;font-weight:500;color:var(--aui-muted);display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
+.kpi-k>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.kpi-v{font-size:23px;font-weight:700;letter-spacing:-0.03em;line-height:1.2;margin:6px 0 3px}
+.kpi-sub{font-size:11px;color:var(--aui-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart-svg{width:100%;height:74px;display:block;margin-top:8px;overflow:visible}
+
+/* 4x2 Screen Topology Stage */
+.stage{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,138px);
+  gap:12px;padding:14px;border-radius:var(--aui-radius-lg);
+  background-color:var(--aui-surface);
+  background-image:radial-gradient(var(--aui-dot-grid) 1.25px,transparent 1.25px);
+  background-size:16px 16px;border:1px solid var(--aui-border);
+}
+@container vp (max-width:680px){.stage{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,126px)}}
+.cell{
+  min-width:0;border-radius:11px;border:1.5px dashed var(--aui-border);display:flex;align-items:center;
+  justify-content:center;position:relative;transition:border-color .14s,background .14s;
+}
+.cell.drag-over{border-color:var(--aui-fg);background:var(--aui-surface-2);border-style:solid}
+.cell-coord{position:absolute;top:6px;left:8px;font-size:10px;color:var(--aui-muted);opacity:.6;font-family:var(--aui-mono)}
+.pc-card{
+  width:100%;height:100%;min-width:0;border-radius:10px;border:1px solid var(--aui-border-strong);background:var(--aui-bg);
+  padding:10px;display:flex;flex-direction:column;justify-content:space-between;cursor:grab;
+  box-shadow:var(--aui-shadow-xs);transition:transform .15s var(--aui-ease),border-color .15s,box-shadow .15s;position:relative;
+}
+.pc-card:hover{transform:translateY(-2px);border-color:var(--aui-fg);box-shadow:var(--aui-shadow-sm)}
+.pc-card:active{cursor:grabbing}
+.pc-card.local{border-color:oklch(0.55 0.16 152 / 0.55);box-shadow:inset 0 0 0 1px oklch(0.55 0.16 152 / 0.12),var(--aui-shadow-xs)}
+.pc-card.online{border-color:oklch(0.55 0.19 258 / 0.55);box-shadow:inset 0 0 0 1px oklch(0.55 0.19 258 / 0.12),var(--aui-shadow-xs)}
+.pc-card.dragging{opacity:.42;transform:scale(.97)}
+.pc-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.pc-name-wrap{display:flex;align-items:center;gap:6px;min-width:0}
+.pc-name{font-weight:650;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-edit{
+  border:none;background:transparent;color:var(--aui-muted);cursor:pointer;
+  width:22px;height:22px;border-radius:6px;display:grid;place-items:center;opacity:.65;transition:.14s;flex-shrink:0;
+}
+.pc-card:hover .pc-edit{opacity:1}
+.pc-edit:hover{background:var(--aui-surface-2);color:var(--aui-fg)}
+.mon-box{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;margin:6px 0}
+.mon-wrap{display:flex;flex-direction:column;align-items:center;gap:2px}
+.mon-mini{
+  border:1.5px solid var(--aui-border-strong);border-radius:4px;background:var(--aui-surface);
+  box-shadow:inset 0 1px 0 oklch(1 0 0 / 0.08);
+}
+.mon-stand{width:12px;height:2px;border-radius:99px;background:var(--aui-border-strong)}
+.pc-card.local .mon-mini{border-color:var(--aui-ok);background:var(--aui-ok-soft)}
+.pc-card.local .mon-stand{background:var(--aui-ok)}
+.pc-card.online .mon-mini{border-color:var(--aui-info);background:var(--aui-info-soft)}
+.pc-card.online .mon-stand{background:var(--aui-info)}
+.pc-foot{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--aui-muted)}
+.edge-arrow{
+  position:absolute;z-index:4;width:20px;height:20px;border-radius:999px;
+  background:var(--aui-primary);color:var(--aui-primary-fg);border:2px solid var(--aui-bg);
+  font-size:10px;display:grid;place-items:center;pointer-events:none;box-shadow:var(--aui-shadow-xs);
+}
+.edge-arrow.r{right:-17px;top:50%;transform:translateY(-50%)}
+.edge-arrow.b{bottom:-17px;left:50%;transform:translateX(-50%)}
+
+/* Grid, Lists, Devices, Options, Tables */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+@container vp (max-width:680px){.grid2{grid-template-columns:1fr}}
+.dev-list{display:flex;flex-direction:column;gap:8px;min-height:132px}
+.dev-item{
+  padding:10px 12px;border-radius:10px;border:1px solid var(--aui-border);background:var(--aui-surface);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;transition:border-color .14s,background .14s;
+}
+.dev-item:hover{border-color:var(--aui-border-strong);background:var(--aui-bg)}
+.dev-lead{display:flex;align-items:center;gap:10px;min-width:165px;flex:1}
+.dev-avatar{
+  width:34px;height:34px;border-radius:9px;background:var(--aui-bg);border:1px solid var(--aui-border);
+  display:grid;place-items:center;color:var(--aui-muted);flex-shrink:0;
+}
+.dev-avatar.online{color:var(--aui-ok);background:var(--aui-ok-soft);border-color:transparent}
+.dev-info{min-width:0;flex:1}
+.dev-name{font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dev-meta{font-size:11.5px;color:var(--aui-muted);font-family:var(--aui-mono);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  min-height:120px;color:var(--aui-muted);font-size:12.5px;text-align:center;
+  border:1px dashed var(--aui-border);border-radius:10px;padding:18px;background:var(--aui-surface);
+}
+.empty svg{width:22px;height:22px;opacity:.55}
+
+.opt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 22px}
+@container vp (max-width:640px){.opt-grid{grid-template-columns:1fr}}
+.opt-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:9px 2px;border-bottom:1px solid var(--aui-border);
+}
+.opt-grid .opt-row:nth-last-child(1),.opt-grid .opt-row:nth-last-child(2){border-bottom:none}
+@container vp (max-width:640px){.opt-grid .opt-row:nth-last-child(2){border-bottom:1px solid var(--aui-border)}}
+.opt-lbl{font-size:13px;font-weight:500}
+.opt-hint{font-size:11.5px;color:var(--aui-muted);margin-top:2px}
+.opt-foot-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--aui-surface);border:1px solid var(--aui-border);
+}
+
+/* shadcn Switch Primitive */
+.sw{position:relative;display:inline-block;width:36px;height:20px;flex-shrink:0}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{
+  position:absolute;inset:0;background:var(--aui-border-strong);border-radius:999px;
+  cursor:pointer;transition:background .16s var(--aui-ease),box-shadow .16s;
+}
+.sw span:before{
+  content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;
+  background:var(--aui-bg);box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .16s var(--aui-ease);
+}
+[data-theme="dark"] .sw span:before{background:#fafafa}
+.sw input:checked+span{background:var(--aui-primary)}
+[data-theme="dark"] .sw input:checked+span:before{background:#09090b}
+.sw input:checked+span:before{transform:translateX(16px)}
+.sw input:focus-visible+span{box-shadow:0 0 0 3px var(--aui-ring)}
+
+/* Tables & Kbd & Node Info */
+.aui-table{width:100%;border-collapse:collapse}
+.aui-table th{
+  padding:8px 10px;border-bottom:1px solid var(--aui-border);font-size:11px;font-weight:600;
+  color:var(--aui-muted);text-align:left;text-transform:uppercase;letter-spacing:.03em;
+}
+.aui-table td{padding:9px 10px;border-bottom:1px solid var(--aui-border);font-size:12.8px;text-align:left}
+.aui-table tr:last-child td{border-bottom:none}
+.aui-table tbody tr{transition:background .12s}
+.aui-table tbody tr:hover{background:var(--aui-surface)}
+kbd{
+  display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;
+  padding:0 6px;border-radius:5px;border:1px solid var(--aui-border-strong);
+  border-bottom-width:2px;background:var(--aui-surface);color:var(--aui-fg);
+  font-family:var(--aui-mono);font-size:11px;font-weight:600;
+}
+.kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@container vp (max-width:600px){.kv-grid{grid-template-columns:1fr}}
+.kv-box{
+  padding:11px 13px;border-radius:10px;background:var(--aui-surface);border:1px solid var(--aui-border);
+  display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+}
+.kv-text{min-width:0;flex:1}
+.kv-k{font-size:11.5px;color:var(--aui-muted)}
+.kv-v{font-size:12.5px;font-weight:600;font-family:var(--aui-mono);margin-top:4px;word-break:break-all;user-select:text}
+
+/* Dialog Modals */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(9,9,11,.52);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;z-index:60;
+  opacity:0;pointer-events:none;transition:opacity .16s var(--aui-ease);
+}
+.modal-bg.open{opacity:1;pointer-events:auto}
+.modal{
+  background:var(--aui-popover);border:1px solid var(--aui-border-strong);border-radius:14px;
+  padding:18px 20px;width:380px;max-width:92vw;box-shadow:var(--aui-shadow-lg);
+  transform:scale(.96) translateY(6px);transition:transform .18s var(--aui-ease);
+}
+.modal-bg.open .modal{transform:none}
+.modal h3{font-size:15px;font-weight:650;letter-spacing:-0.015em;margin-bottom:4px}
+.modal-sub{font-size:12px;color:var(--aui-muted);margin-bottom:14px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:500;color:var(--aui-fg);margin-bottom:5px}
+.field input{width:100%}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+
+/* Sonner-style Toast & Singleton Floating Tooltip */
+.toast{
+  position:fixed;right:18px;bottom:18px;z-index:80;
+  background:var(--aui-primary);color:var(--aui-primary-fg);
+  padding:9px 14px;border-radius:10px;font-size:12.8px;font-weight:500;
+  display:inline-flex;align-items:center;gap:8px;max-width:380px;
+  box-shadow:var(--aui-shadow-lg);opacity:0;transform:translateY(10px) scale(.97);
+  pointer-events:none;transition:opacity .18s var(--aui-ease),transform .18s var(--aui-ease);
+}
+.toast.show{opacity:1;transform:none}
+.toast svg{width:15px;height:15px;flex-shrink:0}
+#auiTip{
+  position:fixed;z-index:95;pointer-events:none;
+  background:var(--aui-primary);color:var(--aui-primary-fg);
+  font-size:11.5px;font-weight:500;line-height:1.3;padding:4px 8px;border-radius:6px;
+  box-shadow:var(--aui-shadow-md);white-space:nowrap;
+  opacity:0;transform:scale(.96);transition:opacity .11s,transform .11s;
+}
+#auiTip.show{opacity:1;transform:none}
+
+html.no-trans *,html.no-trans *::before,html.no-trans *::after{transition:none!important}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div class="aui-shell" id="auiShell">
+  <!-- Collapsible assistant-ui ThreadListSidebar -->
+  <aside class="aui-sidebar">
+    <div class="aui-brand" data-win-drag="1">
+      <div class="aui-brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="12" y1="3" x2="12" y2="17"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+      </div>
+      <div class="aui-brand-text">
+        <div class="aui-brand-name">SlimKVM</div>
+        <div class="aui-brand-sub">P2P KVM · Encrypted</div>
+      </div>
+    </div>
+
+    <nav class="aui-nav-scroll" aria-label="Primary">
+      <div class="aui-nav-label" data-i18n="grp_workspace"></div>
+      <button class="aui-nav-item active" data-tab="remote" data-tip-key="nav_remote" data-tip-pos="right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><polygon points="10 8 15 10.5 10 13 10 8"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <span class="nav-lbl" data-i18n="nav_remote"></span>
+        <span class="aui-nav-pill live" id="navRmPill"></span>
+      </button>
+      <button class="aui-nav-item" data-tab="transfer" data-tip-key="nav_transfer" data-tip-pos="right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span class="nav-lbl" data-i18n="nav_transfer"></span>
+        <span class="aui-nav-pill" id="navXferPill"></span>
+      </button>
+      <button class="aui-nav-item" data-tab="perf" data-tip-key="nav_perf" data-tip-pos="right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span class="nav-lbl" data-i18n="nav_perf"></span>
+      </button>
+
+      <div class="aui-nav-label" data-i18n="grp_mesh"></div>
+      <button class="aui-nav-item" data-tab="layout" data-tip-key="nav_layout" data-tip-pos="right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span class="nav-lbl" data-i18n="nav_layout"></span>
+        <span class="aui-nav-pill" id="navNodePill"></span>
+      </button>
+      <button class="aui-nav-item" data-tab="devices" data-tip-key="nav_devices" data-tip-pos="right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="13" height="10" rx="2"/><path d="M18 8h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-2"/></svg>
+        <span class="nav-lbl" data-i18n="nav_devices"></span>
+        <span class="aui-nav-pill live" id="navPeerPill"></span>
+      </button>
+
+      <div class="aui-nav-label" data-i18n="grp_system"></div>
+      <button class="aui-nav-item" data-tab="options" data-tip-key="nav_options" data-tip-pos="right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
+        <span class="nav-lbl" data-i18n="nav_options"></span>
+        <span class="aui-nav-pill warn" id="navOptPill"></span>
+      </button>
+      <button class="aui-nav-item" data-tab="shortcuts" data-tip-key="nav_shortcuts" data-tip-pos="right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="10" x2="6.01" y2="10"/><line x1="10" y1="10" x2="10.01" y2="10"/><line x1="14" y1="10" x2="14.01" y2="10"/><line x1="18" y1="10" x2="18.01" y2="10"/><line x1="8" y1="15" x2="16" y2="15"/></svg>
+        <span class="nav-lbl" data-i18n="nav_shortcuts"></span>
+      </button>
+    </nav>
+
+    <div class="aui-sidebar-foot">
+      <div class="aui-status-box">
+        <div class="aui-status-row" id="stBoxRow" data-tip="" data-tip-pos="right">
+          <span class="dot" id="stDot"></span>
+          <span id="stText">...</span>
+        </div>
+        <div class="aui-quick-row">
+          <button class="aui-chip" id="btnPause" data-tip-key="pause" data-tip-pos="right">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            <span data-i18n="pause"></span>
+          </button>
+          <button class="aui-chip" id="btnLock" data-tip-key="lock_local" data-tip-pos="right">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-i18n="lock_local"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- SidebarInset Main Workspace -->
+  <div class="aui-inset">
+    <header class="aui-topbar" data-win-drag="1">
+      <div class="aui-topbar-l">
+        <button class="aui-icon-btn" id="btnToggleRail" data-tip-key="tip_sidebar" data-tip-pos="bottom" aria-label="Toggle Sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <div class="aui-sep-v"></div>
+        <div class="aui-crumb">
+          <span class="aui-crumb-root">SlimKVM</span>
+          <span class="aui-crumb-slash">/</span>
+          <span class="aui-crumb-cur" id="crumbCur" data-i18n="nav_remote"></span>
+        </div>
+      </div>
+      <div class="aui-topbar-drag" data-win-drag="1"></div>
+      <div class="aui-topbar-r">
+        <span class="badge" id="topOnlinePill"><span class="dot" id="topDot"></span><span id="topPeerTxt">0</span></span>
+        <button class="btn sm" id="btnLang" data-tip-key="tip_lang" data-tip-pos="bottom">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span id="langLbl">中 / EN</span>
+        </button>
+        <button class="aui-icon-btn bordered" id="btnTheme" data-tip-key="tip_theme" data-tip-pos="bottom" aria-label="Toggle Theme">
+          <svg id="icoSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="icoMoon" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <div class="aui-win-ctrls" id="winCtrls">
+          <div class="aui-sep-v" style="margin-right:4px"></div>
+          <button class="aui-win-btn" id="btnWinMin" data-tip-key="win_min" data-tip-pos="bottom" aria-label="Minimize">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button class="aui-win-btn" id="btnWinMax" data-tip-key="win_max" data-tip-pos="bottom" aria-label="Maximize">
+            <svg id="icoMax" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/></svg>
+            <svg id="icoRestore" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="12" height="12" rx="1.8"/><path d="M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/></svg>
+          </button>
+          <button class="aui-win-btn close" id="btnWinClose" data-tip-key="win_close" data-tip-pos="bottom" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="aui-viewport">
+      <!-- PAGE 1: P2P REMOTE DESKTOP -->
+      <section class="page active" id="pg-remote">
+        <div class="pg-head">
+          <div><h2 data-i18n="rm_title"></h2><div class="pg-sub" data-i18n="rm_sub"></div></div>
+          <div class="actions">
+            <button class="btn" id="btnRmFullscreen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <span data-i18n="rm_fullscreen"></span>
+            </button>
+            <button class="btn primary" id="btnRmConnect">
+              <svg id="rmConnIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <span id="rmConnTxt" data-i18n="rm_connect"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="aui-rm-bar">
+          <div class="aui-rm-controls">
+            <select class="inp sm" id="rmPeer" style="min-width:170px"></select>
+            <select class="inp sm" id="rmMon">
+              <option value="0" data-i18n="mon_1"></option>
+              <option value="1" data-i18n="mon_2"></option>
+              <option value="255" data-i18n="mon_all"></option>
+            </select>
+            <select class="inp sm" id="rmQual">
+              <option value="1280:3000" data-i18n="q_smooth"></option>
+              <option value="1920:6000" selected data-i18n="q_balanced"></option>
+              <option value="0:12000" data-i18n="q_native"></option>
+            </select>
+            <select class="inp sm" id="rmFps">
+              <option value="30">30 FPS</option>
+              <option value="60" selected>60 FPS</option>
+            </select>
+          </div>
+          <div class="aui-rm-tools">
+            <button class="aui-icon-btn bordered" id="btnRmSendFile" data-tip-key="rm_send_file" data-tip-pos="bottom" aria-label="Send File">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <button class="aui-icon-btn bordered" id="btnRmClipDrawer" data-tip-key="rm_clip" data-tip-pos="bottom" aria-label="Clipboard">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <button class="aui-icon-btn bordered active" id="btnRmHudToggle" data-tip-key="rm_hud" data-tip-pos="bottom" aria-label="Performance HUD">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="rm-wrap" id="rmStage">
+          <canvas id="rmCanvas" tabindex="0"></canvas>
+          <div class="rm-placeholder" id="rmPlaceholder">
+            <div class="rm-empty-ico">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <div class="rm-empty-title" data-i18n="rm_empty_title"></div>
+            <div class="rm-empty-sub" id="rmPlaceholderTxt" data-i18n="rm_idle_hint"></div>
+            <div class="rm-empty-pills">
+              <span class="rm-empty-pill">DXGI · H.264 60 FPS</span>
+              <span class="rm-empty-pill">AES-256-GCM</span>
+              <span class="rm-empty-pill">Drag &amp; Drop Files</span>
+            </div>
+          </div>
+
+          <div class="rm-hud" id="rmHud" style="display:none">
+            <div class="hud-peer"><span class="dot ok"></span><span id="hudPeerName">-</span></div>
+            <div class="hud-div"></div>
+            <button class="hud-btn" id="hudSendFile" data-tip-key="rm_send_file" data-tip-pos="bottom">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              <span data-i18n="rm_send_file"></span>
+            </button>
+            <button class="hud-btn" id="hudClip" data-tip-key="rm_clip" data-tip-pos="bottom">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-i18n="rm_clip"></span>
+            </button>
+            <button class="hud-btn" id="hudSas">Ctrl+Alt+Del</button>
+            <button class="hud-btn" id="hudRelease" data-i18n="rm_release"></button>
+            <button class="hud-btn" id="hudFs" data-i18n="rm_fullscreen"></button>
+            <button class="hud-btn danger" id="hudDisc" data-i18n="rm_disconnect"></button>
+          </div>
+
+          <div class="rm-perf-pill" id="rmPerfPill" style="display:none">FPS: 0 | Enc: 0ms | 0 KB</div>
+
+          <div class="rm-drawer" id="rmClipDrawer">
+            <div class="rm-drawer-head">
+              <span data-i18n="clip_quick"></span>
+              <button class="aui-icon-btn sm" id="btnCloseDrawer" aria-label="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="aui-composer compact">
+              <textarea id="rmClipInput" rows="3" data-i18n-ph="clip_ph"></textarea>
+              <div class="aui-composer-bar">
+                <span class="aui-composer-hint">Ctrl+Enter</span>
+                <button class="aui-send-btn" id="btnRmClipPush" data-tip-key="clip_push" data-tip-pos="top" aria-label="Push">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <input type="file" id="rmFileInput" multiple style="display:none">
+        </div>
+      </section>
+
+      <!-- PAGE 2: FILES & CLIPBOARD (Attachment + Composer) -->
+      <section class="page" id="pg-transfer">
+        <div class="pg-head">
+          <div><h2 data-i18n="tf_title"></h2><div class="pg-sub" data-i18n="tf_sub"></div></div>
+          <div class="actions">
+            <button class="btn" id="btnDlCopy">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="dl_copy"></span>
+            </button>
+            <button class="btn" id="btnDlFolder">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span data-i18n="dl_folder"></span>
+            </button>
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-l">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span data-i18n="file_push_title"></span>
+              </span>
+              <select class="inp sm" id="tfPeer" style="max-width:210px"></select>
+            </div>
+            <div class="aui-dropzone" id="tfDropzone">
+              <div class="aui-dropzone-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div style="font-weight:600;color:var(--aui-fg)" data-i18n="drop_hint"></div>
+              <div style="font-size:11.5px;max-width:320px" data-i18n="drop_sub"></div>
+            </div>
+            <input type="file" id="tfFileInput" multiple style="display:none">
+            <div class="aui-attach-list" id="xferList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-l">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span data-i18n="clip_panel_title"></span>
+              </span>
+              <span class="badge info" id="clipBadge">empty</span>
+            </div>
+            <div class="aui-clip-box">
+              <div class="aui-clip-head">
+                <span class="aui-clip-meta" id="clipMeta">-</span>
+                <button class="aui-icon-btn sm" id="btnCopyClipPreview" data-tip-key="copy_local" data-tip-pos="left" aria-label="Copy">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+              </div>
+              <div class="aui-clip-body selectable" id="clipPreviewBox">-</div>
+            </div>
+
+            <div class="field" style="margin-bottom:0">
+              <label data-i18n="clip_push_lbl"></label>
+              <div class="aui-composer">
+                <textarea id="clipPushTxt" data-i18n-ph="clip_ph"></textarea>
+                <div class="aui-composer-bar">
+                  <div class="aui-composer-meta">
+                    <select class="inp sm" id="clipTargetPeer" style="max-width:170px"></select>
+                    <span class="aui-composer-hint" id="clipCharCnt">0 · Ctrl+Enter</span>
+                  </div>
+                  <button class="aui-send-btn" id="btnClipPush" data-tip-key="clip_push" data-tip-pos="top" aria-label="Push Clipboard">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 3: PERFORMANCE TELEMETRY -->
+      <section class="page" id="pg-perf">
+        <div class="pg-head">
+          <div><h2 data-i18n="pf_title"></h2><div class="pg-sub" data-i18n="pf_sub"></div></div>
+          <div class="actions">
+            <span style="font-size:12px;color:var(--aui-muted)" data-i18n="pf_compare"></span>
+            <select class="inp sm" id="pfRemotePeer" style="min-width:168px"></select>
+          </div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-k"><span data-i18n="pf_cpu"></span><span id="pfCpuRemote" class="badge">Local</span></div>
+            <div class="kpi-v tnum" id="pfCpuVal">0.0%</div>
+            <div class="kpi-sub tnum" id="pfUptime">Up 0s</div>
+            <svg class="chart-svg" id="chCpu" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="kpi">
+            <div class="kpi-k"><span data-i18n="pf_mem"></span><span id="pfMemRemote" class="badge">Local</span></div>
+            <div class="kpi-v tnum" id="pfMemVal">0%</div>
+            <div class="kpi-sub tnum" id="pfMemSub">0 / 0 GB · App 0 MB</div>
+            <svg class="chart-svg" id="chMem" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="kpi">
+            <div class="kpi-k"><span data-i18n="pf_net"></span><span class="badge ok">AES-GCM</span></div>
+            <div class="kpi-v tnum" id="pfNetVal">0 KB/s</div>
+            <div class="kpi-sub tnum" id="pfNetSub">↑0 · ↓0</div>
+            <svg class="chart-svg" id="chNet" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="kpi">
+            <div class="kpi-k"><span data-i18n="pf_video"></span><span id="pfRttBadge" class="badge ok">- ms</span></div>
+            <div class="kpi-v tnum" id="pfFpsVal">0 FPS</div>
+            <div class="kpi-sub tnum" id="pfVidSub">Enc 0ms · 0 ev/s</div>
+            <svg class="chart-svg" id="chFps" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <span class="card-title-l">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+              <span data-i18n="pf_peers_table"></span>
+            </span>
+          </div>
+          <table class="aui-table">
+            <thead><tr><th data-i18n="col_node"></th><th data-i18n="col_status"></th><th data-i18n="col_rtt"></th><th style="text-align:right" data-i18n="col_action"></th></tr></thead>
+            <tbody id="pfPeerTable"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PAGE 4: LAYOUT TOPOLOGY -->
+      <section class="page" id="pg-layout">
+        <div class="pg-head">
+          <div><h2 data-i18n="layout_title"></h2><div class="pg-sub" data-i18n="layout_sub"></div></div>
+          <div class="actions">
+            <span class="badge warn" id="layoutDirtyBadge" style="display:none" data-i18n="unsaved"></span>
+            <button class="btn" id="btnResetLayout" data-i18n="reset_grid"></button>
+            <button class="btn primary" id="btnApplyLayout" data-i18n="apply_sync"></button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <span class="card-title-l">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span data-i18n="topology_grid"></span>
+            </span>
+            <span class="badge" id="layoutVer">v1</span>
+          </div>
+          <div class="stage" id="layoutStage"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <span class="card-title-l">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span data-i18n="quick_files"></span>
+            </span>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btnReconnect">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span data-i18n="reconnect"></span>
+            </button>
+            <button class="btn" id="btnOpenLog">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span data-i18n="open_log"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 5: DEVICES & PAIRING -->
+      <section class="page" id="pg-devices">
+        <div class="pg-head">
+          <div><h2 data-i18n="dev_title"></h2><div class="pg-sub" data-i18n="dev_sub"></div></div>
+          <div class="actions">
+            <button class="btn" id="btnRefreshDev">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span data-i18n="refresh"></span>
+            </button>
+            <button class="btn primary" id="btnAddIp">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span data-i18n="add_ip"></span>
+            </button>
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-l">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+                <span data-i18n="lan_discovered"></span>
+              </span>
+              <span class="badge" id="cntDisc">0</span>
+            </div>
+            <div class="dev-list" id="discList"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">
+              <span class="card-title-l">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span data-i18n="paired_list"></span>
+              </span>
+              <span class="badge ok" id="cntPair">0</span>
+            </div>
+            <div class="dev-list" id="pairList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 6: OPTIONS -->
+      <section class="page" id="pg-options">
+        <div class="pg-head">
+          <div><h2 data-i18n="opt_title"></h2><div class="pg-sub" data-i18n="opt_sub"></div></div>
+          <div class="actions">
+            <span class="badge warn" id="optDirtyBadge" style="display:none" data-i18n="unsaved"></span>
+            <button class="btn primary" id="btnSaveOpt" data-i18n="save_options"></button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="card-title-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="6"/><line x1="12" y1="7" x2="12" y2="11"/></svg><span data-i18n="sec_input"></span></span></div>
+          <div class="opt-grid">
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_edge_delay"></div><div class="inp-unit"><input class="inp sm num" type="number" id="o_edge_delay_ms" min="0" max="2000"><span>ms</span></div></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_dead_corner"></div><div class="inp-unit"><input class="inp sm num" type="number" id="o_dead_corner_px" min="0" max="200"><span>px</span></div></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_proportional"></div><label class="sw"><input type="checkbox" id="o_proportional"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_raw_input"></div><label class="sw"><input type="checkbox" id="o_raw_input"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_game_mode"></div><label class="sw"><input type="checkbox" id="o_game_mode"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_sw_cursor"></div><label class="sw"><input type="checkbox" id="o_sw_cursor"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_fullscreen"></div><label class="sw"><input type="checkbox" id="o_fullscreen"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_focus_steal"></div><label class="sw"><input type="checkbox" id="o_focus_steal"><span></span></label></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="card-title-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span data-i18n="sec_clip"></span></span></div>
+          <div class="opt-grid">
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_clip_text"></div><label class="sw"><input type="checkbox" id="o_clip_text"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_clip_image"></div><label class="sw"><input type="checkbox" id="o_clip_image"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_clip_files"></div><label class="sw"><input type="checkbox" id="o_clip_files"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_target_only"></div><label class="sw"><input type="checkbox" id="o_target_only"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_no_history"></div><label class="sw"><input type="checkbox" id="o_no_history"><span></span></label></div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_cut_delete"></div><label class="sw"><input type="checkbox" id="o_cut_delete"><span></span></label></div>
+          </div>
+          <div class="opt-foot-row">
+            <div><div class="opt-lbl" data-i18n="recv_cache"></div><div class="opt-hint tnum" id="recvSizeText">0.0 MB</div></div>
+            <button class="btn sm danger" id="btnCleanRecv" data-i18n="clean_recv"></button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="card-title-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-i18n="sec_sys"></span></span></div>
+          <div class="opt-grid">
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_language"></div>
+              <select class="inp sm" id="o_language"><option value="auto" data-i18n="lang_auto"></option><option value="zh">简体中文</option><option value="en">English</option></select>
+            </div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_log_level"></div>
+              <select class="inp sm" id="o_log_level"><option value="0">Error</option><option value="1">Warn</option><option value="2">Info</option><option value="3">Debug</option></select>
+            </div>
+            <div class="opt-row"><div class="opt-lbl" data-i18n="opt_autostart"></div><label class="sw"><input type="checkbox" id="o_autostart"><span></span></label></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 7: SHORTCUTS & NODE INFO -->
+      <section class="page" id="pg-shortcuts">
+        <div class="pg-head"><div><h2 data-i18n="hk_title"></h2><div class="pg-sub" data-i18n="hk_sub"></div></div></div>
+        <div class="card">
+          <div class="card-title"><span class="card-title-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="8" y1="15" x2="16" y2="15"/></svg><span data-i18n="hk_global"></span></span></div>
+          <table class="aui-table">
+            <tbody>
+              <tr><td style="width:240px"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Home</kbd></td><td data-i18n="hk_home"></td></tr>
+              <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></td><td data-i18n="hk_lr"></td></tr>
+              <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd>…<kbd>8</kbd></td><td data-i18n="hk_num"></td></tr>
+              <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd></td><td data-i18n="hk_dl"></td></tr>
+              <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd></td><td data-i18n="hk_shot"></td></tr>
+              <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>End</kbd></td><td data-i18n="hk_sas"></td></tr>
+              <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>ScrollLock</kbd></td><td data-i18n="hk_lock"></td></tr>
+              <tr><td><kbd>[</kbd></td><td data-i18n="hk_rail"></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="card-title-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg><span data-i18n="sys_info"></span></span></div>
+          <div class="kv-grid">
+            <div class="kv-box"><div class="kv-text"><div class="kv-k" data-i18n="info_node_id"></div><div class="kv-v" id="iNodeId">-</div></div><button class="aui-icon-btn sm copy-kv" data-copy-target="iNodeId" data-tip-key="copy_local" data-tip-pos="left" aria-label="Copy Node ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
+            <div class="kv-box"><div class="kv-text"><div class="kv-k" data-i18n="info_name"></div><div class="kv-v" id="iName">-</div></div></div>
+            <div class="kv-box"><div class="kv-text"><div class="kv-k" data-i18n="info_ports"></div><div class="kv-v" id="iPorts">-</div></div><button class="aui-icon-btn sm copy-kv" data-copy-target="iPorts" data-tip-key="copy_local" data-tip-pos="left" aria-label="Copy Ports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
+            <div class="kv-box"><div class="kv-text"><div class="kv-k" data-i18n="info_crypto"></div><div class="kv-v">CNG X25519 · Noise-XX · AES-256-GCM · DPAPI</div></div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Dialog: Pair by IP -->
+<div class="modal-bg" id="mAddIp">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3 data-i18n="add_ip_title"></h3>
+    <div class="modal-sub" data-i18n="add_ip_sub"></div>
+    <div class="field"><label data-i18n="ip_host"></label><input class="inp" id="inIp" placeholder="192.168.1.100"></div>
+    <div class="field"><label data-i18n="ctrl_port"></label><input class="inp" type="number" id="inPort" value="47321"></div>
+    <div class="modal-foot"><button class="btn" id="mCancel" data-i18n="cancel"></button><button class="btn primary" id="mOk" data-i18n="start_pair"></button></div>
+  </div>
+</div>
+
+<!-- Dialog: Rename Machine -->
+<div class="modal-bg" id="mRename">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3 data-i18n="rename_title"></h3>
+    <div class="modal-sub" data-i18n="rename_sub"></div>
+    <div class="field"><label data-i18n="device_name"></label><input class="inp" id="inRename"></div>
+    <div class="modal-foot"><button class="btn" id="rCancel" data-i18n="cancel"></button><button class="btn primary" id="rOk" data-i18n="confirm"></button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toastTxt"></span>
+</div>
+<div id="auiTip" role="tooltip"></div>
+
+<script>
+const I18N = {
+  zh: {
+    grp_workspace:"工作台",grp_mesh:"协同网络",grp_system:"系统",
+    nav_remote:"远程桌面",nav_transfer:"文件与剪贴板",nav_perf:"性能监控",nav_layout:"拓扑布局",nav_devices:"设备与配对",nav_options:"系统选项",nav_shortcuts:"快捷键",
+    tip_sidebar:"折叠 / 展开侧边栏 ([)",tip_lang:"切换语言",tip_theme:"切换浅色 / 深色模式",
+    win_min:"最小化",win_max:"最大化",win_restore:"向下还原",win_close:"关闭到托盘",
+    pause:"暂停共享",lock_local:"锁定本机",st_disc:"未连接",st_local:"已连接（本机）",st_remote:"正在控制远端",st_err:"端口异常",
+    online_unit:"在线",unsaved:"未保存更改",copy_local:"复制到本机剪贴板",toast_copied:"已复制到剪贴板",
+    rm_title:"P2P 加密远程桌面",rm_sub:"点对点端到端加密实时画面 · 支持全屏控制、拖拽文件直传与剪贴板同步",
+    rm_empty_title:"准备就绪，等待连接画面",
+    rm_connect:"连接画面",rm_disconnect:"断开",rm_fullscreen:"全屏",rm_send_file:"发文件",rm_clip:"剪贴板",rm_hud:"性能 HUD",rm_release:"释放按键",
+    rm_idle_hint:"选择一台在线的已配对设备并点击「连接画面」，也可直接把文件拖到此处流式发送",
+    mon_1:"主显示器 (1)",mon_2:"副显示器 (2)",mon_all:"全部虚拟桌面",q_smooth:"流畅 720p (3M)",q_balanced:"高清 1080p (6M)",q_native:"原画 H.264 (12M)",
+    tf_title:"P2P 文件直传与剪贴板",tf_sub:"流式加密直传（零整文件缓冲）· 实时查看与一键推送剪贴板",
+    file_push_title:"直接发送文件到远端",drop_hint:"拖拽文件到这里，或点击选择文件",drop_sub:"加密流式传输并保存到对端 recv/日期/ 目录（SHA-256 校验）",
+    empty_xfer:"暂无传输记录，拖入文件即可发起加密直传",
+    clip_panel_title:"当前剪贴板内容",clip_quick:"快捷推送文本到远端剪贴板",clip_push_lbl:"推送文本到远端剪贴板",clip_ph:"输入或粘贴要推送的文本… (Ctrl+Enter 发送)",clip_push:"推送剪贴板",
+    all_peers:"全部在线设备",no_online:"暂无在线已配对设备",
+    pf_title:"实时性能参数监控",pf_sub:"本机与远端节点的 CPU、内存、加密吞吐、RTT 延迟与远程帧率 60 秒实时趋势",
+    pf_compare:"对比远端节点：",pf_none:"仅看本机",pf_cpu:"CPU 使用率",pf_mem:"内存占用",pf_net:"加密网络吞吐",pf_video:"远程帧率 / RTT",
+    pf_peers_table:"已配对节点连通性与延迟",col_node:"节点",col_status:"状态",col_rtt:"RTT 延迟",col_action:"操作",
+    layout_title:"多机屏幕拓扑布局",layout_sub:"拖动设备卡片调整 4×2 网格，双击或点击编辑图标可重命名",reset_grid:"重置网格",apply_sync:"应用并同步",
+    topology_grid:"4×2 桌面拓扑网格",quick_files:"快捷维护",dl_copy:"下载剪贴板文件并复制 (Ctrl+Alt+V)",dl_folder:"下载到文件夹…",
+    reconnect:"立即重连",open_log:"打开日志",tag_local:"本机",tag_online:"在线",tag_offline:"离线",monitors_unit:"屏",
+    dev_title:"设备发现与安全配对",dev_sub:"局域网 UDP 发现 · 6 位安全码防中间人 · 公钥固定",refresh:"刷新扫描",add_ip:"手动添加 IP…",
+    lan_discovered:"局域网发现",paired_list:"已配对设备",btn_pair:"配对",btn_unpair:"解绑",btn_remote:"远程",allow_ctrl:"允许对方控制本机",
+    empty_disc:"暂未发现局域网内其他 SlimKVM 设备",empty_pair:"尚未配对任何设备，请先配对",
+    opt_title:"共享与系统选项",opt_sub:"配置即时生效并持久化到 config.ini",save_options:"保存设置",
+    sec_input:"键鼠与边缘切换",opt_edge_delay:"边缘停留延时",opt_dead_corner:"四角防误触区",
+    opt_proportional:"跨机边缘按比例映射",opt_raw_input:"Raw Input 原始位移模式",opt_game_mode:"游戏模式（相对位移注入）",
+    opt_sw_cursor:"无鼠标设备绘制软件光标",opt_fullscreen:"全屏程序时禁用边缘切换",opt_focus_steal:"切换前切走焦点（兼容 RDP/虚拟机）",
+    sec_clip:"剪贴板与文件传输",opt_clip_text:"同步纯文本 / HTML / RTF",opt_clip_image:"同步图片与截图（WIC PNG）",
+    opt_clip_files:"同步文件（资源管理器虚拟粘贴）",opt_target_only:"仅同步到当前键鼠所在机器",
+    opt_no_history:"同步内容不写入系统剪贴板历史",opt_cut_delete:"剪切粘贴成功后移入源机回收站",
+    recv_cache:"本地接收缓存目录 (recv)",clean_recv:"清理缓存",
+    sec_sys:"系统与界面",opt_language:"界面语言",lang_auto:"跟随系统",opt_log_level:"日志级别",opt_autostart:"开机自动启动",
+    hk_title:"全局快捷键与节点信息",hk_sub:"低级键盘钩子全局生效",hk_global:"全局快捷键",
+    hk_home:"强制返回本机控制",hk_lr:"切换左侧 / 右侧相邻机器",hk_num:"切换到第 1–8 号机器",
+    hk_dl:"下载远端文件并写入 CF_HDROP",hk_shot:"框选截图并推送到目标机剪贴板",hk_sas:"发送 SAS 安全注意请求",hk_lock:"切换锁定在本机",hk_rail:"折叠 / 展开控制面板侧边栏",
+    sys_info:"本机节点信息",info_node_id:"节点 ID（公钥指纹）",info_name:"本机名称",info_ports:"端口（发现 / 控制 / 数据）",info_crypto:"传输与密钥安全",
+    add_ip_title:"通过 IP / 主机名配对",add_ip_sub:"输入局域网对端的 IP 或主机名发起 Noise-XX 加密配对",ip_host:"IP 地址或主机名",ctrl_port:"控制端口",cancel:"取消",start_pair:"发起配对",
+    rename_title:"重命名设备",rename_sub:"更新后需点击「应用并同步」广播到所有节点",device_name:"设备名称",confirm:"确定",
+    toast_saved:"配置已保存",toast_layout:"布局已同步",toast_pair:"已发起配对，请核对 6 位安全码",toast_clean:"缓存已清理",
+    toast_refresh:"已发送局域网发现广播",toast_reconnect:"正在重连…",toast_unpair:"已解除配对",toast_bad_ip:"请输入有效 IP 或主机名",
+    toast_clip_sent:"已推送文本到远端剪贴板",toast_push_ok:"文件发送完成：",toast_push_fail:"文件发送失败",toast_no_peer:"请先选择一台在线设备",
+    st_uploading:"发送中",st_done:"已完成",st_fail:"失败"
+  },
+  en: {
+    grp_workspace:"Workspace",grp_mesh:"Mesh Network",grp_system:"System",
+    nav_remote:"Remote Desktop",nav_transfer:"Files & Clipboard",nav_perf:"Performance",nav_layout:"Topology",nav_devices:"Devices",nav_options:"Options",nav_shortcuts:"Shortcuts",
+    tip_sidebar:"Toggle sidebar ([)",tip_lang:"Switch language",tip_theme:"Toggle light / dark theme",
+    win_min:"Minimize",win_max:"Maximize",win_restore:"Restore",win_close:"Close to tray",
+    pause:"Pause",lock_local:"Lock Local",st_disc:"Disconnected",st_local:"Connected (Local)",st_remote:"Controlling Remote",st_err:"Port Error",
+    online_unit:"online",unsaved:"Unsaved changes",copy_local:"Copy to local clipboard",toast_copied:"Copied to clipboard",
+    rm_title:"P2P Encrypted Remote Desktop",rm_sub:"End-to-end encrypted live screen · Fullscreen control, drag-drop file transfer & clipboard sync",
+    rm_empty_title:"Ready to connect",
+    rm_connect:"Connect",rm_disconnect:"Disconnect",rm_fullscreen:"Fullscreen",rm_send_file:"Send File",rm_clip:"Clipboard",rm_hud:"Perf HUD",rm_release:"Release Keys",
+    rm_idle_hint:"Select an online paired PC and click Connect — or drag & drop files directly onto this stage",
+    mon_1:"Primary Display (1)",mon_2:"Display 2",mon_all:"All Monitors",q_smooth:"Smooth 720p (3M)",q_balanced:"HD 1080p (6M)",q_native:"Native H.264 (12M)",
+    tf_title:"P2P File Transfer & Clipboard",tf_sub:"Streaming encrypted file push (zero full-file RAM buffer) & live clipboard composer",
+    file_push_title:"Push Files to Remote PC",drop_hint:"Drag & drop files here, or click to browse",drop_sub:"Streamed encrypted into peer's recv/<date>/ folder with SHA-256 verification",
+    empty_xfer:"No recent transfers yet — drop files above to stream directly",
+    clip_panel_title:"Current Clipboard Content",clip_quick:"Push Text to Remote Clipboard",clip_push_lbl:"Push text to remote clipboard",clip_ph:"Type or paste text to push… (Ctrl+Enter to send)",clip_push:"Push Clipboard",
+    all_peers:"All Online Peers",no_online:"No online paired peers",
+    pf_title:"Real-Time Performance Telemetry",pf_sub:"Live 60s rolling charts for Local & Remote CPU, RAM, Encrypted Throughput, RTT & Remote FPS",
+    pf_compare:"Compare Remote:",pf_none:"Local Only",pf_cpu:"CPU Usage",pf_mem:"Memory Usage",pf_net:"Encrypted Net I/O",pf_video:"Remote FPS / RTT",
+    pf_peers_table:"Paired Peer Connectivity & Latency",col_node:"Node",col_status:"Status",col_rtt:"RTT Latency",col_action:"Action",
+    layout_title:"Multi-PC Screen Topology",layout_sub:"Drag machine cards across the 4×2 grid. Double-click or use edit icon to rename.",reset_grid:"Reset Grid",apply_sync:"Apply & Sync",
+    topology_grid:"4×2 Virtual Desktop Grid",quick_files:"Quick Maintenance",dl_copy:"Download Clipboard Files (Ctrl+Alt+V)",dl_folder:"Download to Folder…",
+    reconnect:"Reconnect Now",open_log:"Open Log",tag_local:"Local",tag_online:"Online",tag_offline:"Offline",monitors_unit:"disp",
+    dev_title:"Discovery & Secure Pairing",dev_sub:"LAN UDP broadcast · 6-digit SAS comparison · TOFU public key pinning",refresh:"Refresh",add_ip:"Add IP…",
+    lan_discovered:"Discovered on LAN",paired_list:"Paired Devices",btn_pair:"Pair",btn_unpair:"Unpair",btn_remote:"Remote",allow_ctrl:"Allow peer to control this PC",
+    empty_disc:"No other SlimKVM devices found on LAN",empty_pair:"No paired devices yet",
+    opt_title:"Sharing & System Options",opt_sub:"Saved to config.ini immediately",save_options:"Save Options",
+    sec_input:"Keyboard, Mouse & Edge Switching",opt_edge_delay:"Edge dwell delay",opt_dead_corner:"Dead corner size",
+    opt_proportional:"Proportional edge Y mapping",opt_raw_input:"Raw Input unaccelerated deltas",opt_game_mode:"Game mode (relative inject)",
+    opt_sw_cursor:"Draw software cursor (headless PC)",opt_fullscreen:"Disable switch in fullscreen apps",opt_focus_steal:"Steal focus on leave (RDP/VM)",
+    sec_clip:"Clipboard & Virtual File Transfer",opt_clip_text:"Sync Plain Text / HTML / RTF",opt_clip_image:"Sync Images & Screenshots (WIC PNG)",
+    opt_clip_files:"Sync Files (Explorer virtual paste)",opt_target_only:"Sync only to active target PC",
+    opt_no_history:"Exclude synced items from Win history",opt_cut_delete:"Recycle source after Cut paste",
+    recv_cache:"Local Receive Cache (recv)",clean_recv:"Clean Cache",
+    sec_sys:"System & Appearance",opt_language:"Language",lang_auto:"Follow System",opt_log_level:"Log Level",opt_autostart:"Start with Windows",
+    hk_title:"Global Hotkeys & Node Info",hk_sub:"Low-level keyboard hook shortcuts",hk_global:"Global Hotkeys",
+    hk_home:"Return control to local PC",hk_lr:"Switch to left / right neighbor",hk_num:"Switch to grid slot 1–8",
+    hk_dl:"Download remote files & copy CF_HDROP",hk_shot:"Region screenshot to target clipboard",hk_sas:"Send SAS action to target",hk_lock:"Toggle Lock to Local PC",hk_rail:"Toggle control panel sidebar",
+    sys_info:"Local Node Info",info_node_id:"Node ID (Public Key Fingerprint)",info_name:"Machine Name",info_ports:"Ports (Discovery / Ctrl / Data)",info_crypto:"Encryption & Key Storage",
+    add_ip_title:"Pair by IP / Hostname",add_ip_sub:"Start an encrypted Noise-XX pairing handshake with a LAN host",ip_host:"IP Address or Hostname",ctrl_port:"Control Port",cancel:"Cancel",start_pair:"Start Pairing",
+    rename_title:"Rename Machine",rename_sub:"Click Apply & Sync afterwards to broadcast across peers",device_name:"Machine Name",confirm:"Confirm",
+    toast_saved:"Options saved",toast_layout:"Layout synced",toast_pair:"Pairing started — verify 6-digit code",toast_clean:"Cache cleaned",
+    toast_refresh:"LAN broadcast sent",toast_reconnect:"Reconnecting…",toast_unpair:"Unpaired",toast_bad_ip:"Enter a valid IP or hostname",
+    toast_clip_sent:"Pushed text to remote clipboard",toast_push_ok:"File sent: ",toast_push_fail:"File transfer failed",toast_no_peer:"Select an online peer first",
+    st_uploading:"Sending",st_done:"Done",st_fail:"Failed"
+  }
+};
+
+// PS/2 Set-1 Windows Scancode Map: [scancode, extended]
+const SC = {
+  Escape:[0x01,0],Digit1:[0x02,0],Digit2:[0x03,0],Digit3:[0x04,0],Digit4:[0x05,0],Digit5:[0x06,0],Digit6:[0x07,0],Digit7:[0x08,0],Digit8:[0x09,0],Digit9:[0x0A,0],Digit0:[0x0B,0],
+  Minus:[0x0C,0],Equal:[0x0D,0],Backspace:[0x0E,0],Tab:[0x0F,0],
+  KeyQ:[0x10,0],KeyW:[0x11,0],KeyE:[0x12,0],KeyR:[0x13,0],KeyT:[0x14,0],KeyY:[0x15,0],KeyU:[0x16,0],KeyI:[0x17,0],KeyO:[0x18,0],KeyP:[0x19,0],
+  BracketLeft:[0x1A,0],BracketRight:[0x1B,0],Enter:[0x1C,0],ControlLeft:[0x1D,0],
+  KeyA:[0x1E,0],KeyS:[0x1F,0],KeyD:[0x20,0],KeyF:[0x21,0],KeyG:[0x22,0],KeyH:[0x23,0],KeyJ:[0x24,0],KeyK:[0x25,0],KeyL:[0x26,0],
+  Semicolon:[0x27,0],Quote:[0x28,0],Backquote:[0x29,0],ShiftLeft:[0x2A,0],Backslash:[0x2B,0],
+  KeyZ:[0x2C,0],KeyX:[0x2D,0],KeyC:[0x2E,0],KeyV:[0x2F,0],KeyB:[0x30,0],KeyN:[0x31,0],KeyM:[0x32,0],
+  Comma:[0x33,0],Period:[0x34,0],Slash:[0x35,0],ShiftRight:[0x36,0],NumpadMultiply:[0x37,0],AltLeft:[0x38,0],Space:[0x39,0],CapsLock:[0x3A,0],
+  F1:[0x3B,0],F2:[0x3C,0],F3:[0x3D,0],F4:[0x3E,0],F5:[0x3F,0],F6:[0x40,0],F7:[0x41,0],F8:[0x42,0],F9:[0x43,0],F10:[0x44,0],F11:[0x57,0],F12:[0x58,0],
+  NumLock:[0x45,1],ScrollLock:[0x46,0],Numpad7:[0x47,0],Numpad8:[0x48,0],Numpad9:[0x49,0],NumpadSubtract:[0x4A,0],
+  Numpad4:[0x4B,0],Numpad5:[0x4C,0],Numpad6:[0x4D,0],NumpadAdd:[0x4E,0],Numpad1:[0x4F,0],Numpad2:[0x50,0],Numpad3:[0x51,0],Numpad0:[0x52,0],NumpadDecimal:[0x53,0],
+  NumpadEnter:[0x1C,1],ControlRight:[0x1D,1],NumpadDivide:[0x35,1],AltRight:[0x38,1],
+  Home:[0x47,1],ArrowUp:[0x48,1],PageUp:[0x49,1],ArrowLeft:[0x4B,1],ArrowRight:[0x4D,1],End:[0x4F,1],ArrowDown:[0x50,1],PageDown:[0x51,1],
+  Insert:[0x52,1],Delete:[0x53,1],MetaLeft:[0x5B,1],MetaRight:[0x5C,1],ContextMenu:[0x5D,1]
+};
+
+const params = new URLSearchParams(location.search);
+const TOKEN = params.get("token") || sessionStorage.getItem("skvm_tok") || "";
+let isNativeWin = params.get("native") === "1" || sessionStorage.getItem("skvm_native") === "1";
+let winMaximized = false, rmNativeFs = false;
+if (isNativeWin) { sessionStorage.setItem("skvm_native", "1"); document.body.classList.add("native-win"); }
+if (TOKEN) { sessionStorage.setItem("skvm_tok", TOKEN); if (params.has("token") || params.has("native")) history.replaceState(null,"","/"); }
+
+let state = null, draftNodes = [], dirtyLayout = false, dirtyOpts = false, lang = "zh", activeTab = "remote";
+let dragNodeId = null, renameTargetId = null;
+let rmActive = false, rmPeerId = "", rmShowHud = true, rmFrameW = 0, rmFrameH = 0;
+let rmWs = null, rmDecoder = null, rmDecKey = "", rmGotKey = false, rmCodecLabel = "H.264", rmRttMs = "-";
+let rmFpsCnt = 0, rmFpsCur = 0, rmLastEncMs = "0.0", rmLastKb = "0.0", rmMbps = "0.00", rmBytesAcc = 0, rmLastPerfTick = performance.now();
+const hist = { cpu:[], rcpu:[], mem:[], rmem:[], tx:[], rx:[], fps:[] };
+const HIST_LEN = 60;
+
+const ICO_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICO_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+const ICO_PLAY = '<polygon points="6 3 20 12 6 21 6 3"/>';
+const ICO_STOP = '<rect x="5" y="5" width="14" height="14" rx="2"/>';
+
+function t(k){ return (I18N[lang]||I18N.en)[k] || k; }
+function esc(s){ return String(s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtBytes(b){
+  if (b >= 1073741824) return (b/1073741824).toFixed(2)+" GB";
+  if (b >= 1048576) return (b/1048576).toFixed(1)+" MB";
+  if (b >= 1024) return (b/1024).toFixed(1)+" KB";
+  return b+" B";
+}
+
+// ---------- Singleton Zero-Overhead Tooltip Engine (TooltipIconButton) ----------
+const tipEl = document.getElementById("auiTip");
+let tipTarget = null;
+function showTip(el){
+  const shell = document.getElementById("auiShell");
+  const isNavOrChip = el.classList.contains("aui-nav-item") || el.classList.contains("aui-chip") || el.id === "stBoxRow";
+  if (isNavOrChip && !shell.classList.contains("collapsed")) return;
+  const txt = el.dataset.tipKey ? t(el.dataset.tipKey) : (el.dataset.tip || "");
+  if (!txt) return;
+  tipTarget = el;
+  tipEl.textContent = txt;
+  tipEl.classList.add("show");
+  const r = el.getBoundingClientRect(), tr = tipEl.getBoundingClientRect(), pos = el.dataset.tipPos || "top";
+  let x = r.left + (r.width - tr.width) / 2, y = r.top - tr.height - 7;
+  if (pos === "bottom") y = r.bottom + 7;
+  else if (pos === "right") { x = r.right + 8; y = r.top + (r.height - tr.height) / 2; }
+  else if (pos === "left") { x = r.left - tr.width - 8; y = r.top + (r.height - tr.height) / 2; }
+  x = Math.max(8, Math.min(innerWidth - tr.width - 8, x));
+  y = Math.max(8, Math.min(innerHeight - tr.height - 8, y));
+  tipEl.style.left = Math.round(x) + "px";
+  tipEl.style.top = Math.round(y) + "px";
+}
+function hideTip(){ tipTarget = null; tipEl.classList.remove("show"); }
+document.addEventListener("pointerenter", e => {
+  const el = e.target.closest && e.target.closest("[data-tip],[data-tip-key]");
+  if (el) showTip(el);
+}, true);
+document.addEventListener("pointerleave", e => {
+  if (tipTarget && (e.target === tipTarget || !e.relatedTarget || !tipTarget.contains(e.relatedTarget))) hideTip();
+}, true);
+document.addEventListener("pointerdown", hideTip, true);
+
+// ---------- Sidebar Collapse + Theme + I18n ----------
+const shellEl = document.getElementById("auiShell");
+function applyRail(collapsed){
+  shellEl.classList.toggle("collapsed", collapsed);
+  localStorage.setItem("skvm_rail", collapsed ? "1" : "0");
+  hideTip();
+}
+applyRail(localStorage.getItem("skvm_rail") === "1");
+document.getElementById("btnToggleRail").onclick = () => applyRail(!shellEl.classList.contains("collapsed"));
+
+function winCmd(payload){
+  if (!isNativeWin) return Promise.resolve(null);
+  return fetch("/api/window", {
+    method: "POST", keepalive: true,
+    headers: { "X-SlimKVM-Token": TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).then(r => r.ok ? r.json() : null).catch(() => null);
+}
+
+function syncWinChrome(maxOn, fsOn){
+  winMaximized = !!maxOn;
+  document.body.classList.toggle("win-max", winMaximized);
+  const bMax = document.getElementById("btnWinMax");
+  if (bMax) {
+    document.getElementById("icoMax").style.display = winMaximized ? "none" : "block";
+    document.getElementById("icoRestore").style.display = winMaximized ? "block" : "none";
+    bMax.dataset.tipKey = winMaximized ? "win_restore" : "win_max";
+    bMax.setAttribute("aria-label", t(bMax.dataset.tipKey));
+  }
+  if (typeof fsOn === "boolean") {
+    rmNativeFs = fsOn;
+    document.body.classList.toggle("rm-fs", rmNativeFs);
+  }
+}
+
+document.getElementById("btnWinMin").onclick = () => winCmd({ op: "min" });
+document.getElementById("btnWinMax").onclick = async () => {
+  const res = await winCmd({ op: "toggle_max" });
+  if (res) syncWinChrome(res.maximized);
+};
+document.getElementById("btnWinClose").onclick = () => winCmd({ op: "close" });
+
+// Frameless drag, double-click maximize & 8-direction native edge resize
+function edgeHitDir(e){
+  if (!isNativeWin || winMaximized || rmNativeFs) return 0;
+  const b = 5, x = e.clientX, y = e.clientY, w = innerWidth, h = innerHeight;
+  const l = x < b, r = x >= w - b, top = y < b, bot = y >= h - b;
+  if (top && l) return 13; if (top && r) return 14;
+  if (bot && l) return 16; if (bot && r) return 17;
+  if (l) return 10; if (r) return 11; if (top) return 12; if (bot) return 15;
+  return 0;
+}
+const EDGE_CUR = { 10:"ew-resize",11:"ew-resize",12:"ns-resize",15:"ns-resize",13:"nwse-resize",17:"nwse-resize",14:"nesw-resize",16:"nesw-resize" };
+document.addEventListener("mousemove", e => {
+  if (!isNativeWin || winMaximized || rmNativeFs) return;
+  const d = edgeHitDir(e);
+  document.documentElement.style.cursor = d ? EDGE_CUR[d] : "";
+});
+document.addEventListener("mousedown", e => {
+  if (!isNativeWin || e.button !== 0) return;
+  const d = edgeHitDir(e);
+  if (d) { e.preventDefault(); e.stopPropagation(); winCmd({ op: "resize", dir: d }); return; }
+  const dragEl = e.target.closest && e.target.closest("[data-win-drag]");
+  if (!dragEl) return;
+  if (e.target.closest("button,input,select,textarea,a,[data-no-drag]")) return;
+  e.preventDefault();
+  if (e.detail === 2) {
+    winCmd({ op: "toggle_max" }).then(res => { if (res) syncWinChrome(res.maximized); });
+  } else {
+    winCmd({ op: "drag" });
+  }
+}, true);
+
+function applyTheme(mode){
+  const dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme:dark)").matches);
+  const root = document.documentElement;
+  root.classList.add("no-trans");
+  root.dataset.theme = dark ? "dark" : "light";
+  document.getElementById("icoSun").style.display = dark ? "block" : "none";
+  document.getElementById("icoMoon").style.display = dark ? "none" : "block";
+  localStorage.setItem("skvm_theme", mode);
+  void root.offsetHeight;
+  root.classList.remove("no-trans");
+  winCmd({ op: "theme", dark });
+}
+applyTheme(localStorage.getItem("skvm_theme") || "auto");
+document.getElementById("btnTheme").onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+function syncConnectBtn(){
+  const btn = document.getElementById("btnRmConnect");
+  document.getElementById("rmConnTxt").textContent = rmActive ? t("rm_disconnect") : t("rm_connect");
+  document.getElementById("rmConnIco").innerHTML = rmActive ? ICO_STOP : ICO_PLAY;
+  btn.classList.toggle("danger-solid", rmActive);
+  btn.classList.toggle("primary", !rmActive);
+  document.getElementById("navRmPill").textContent = rmActive ? "LIVE" : "";
+  document.querySelector('.aui-nav-item[data-tab="remote"]').dataset.dot = rmActive ? "1" : "0";
+}
+
+function applyI18n(){
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => el.placeholder = t(el.dataset.i18nPh));
+  document.querySelectorAll("[data-tip-key]").forEach(el => {
+    if (el.tagName === "BUTTON") el.setAttribute("aria-label", t(el.dataset.tipKey));
+  });
+  document.getElementById("crumbCur").textContent = t("nav_" + activeTab);
+  document.getElementById("langLbl").textContent = lang === "zh" ? "中文" : "EN";
+  syncConnectBtn();
+  if (state) { renderStatus(); renderStage(); renderDevices(); syncPeerSelectors(); }
+}
+
+let toastTimer = null;
+function showToast(msg){
+  document.getElementById("toastTxt").textContent = msg;
+  const el = document.getElementById("toast"); el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+}
+
+function copyWithFeedback(btn, text){
+  if (!text || text === "-") return;
+  const done = () => {
+    btn.innerHTML = ICO_CHECK;
+    showToast(t("toast_copied"));
+    setTimeout(() => { btn.innerHTML = ICO_COPY; }, 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(()=>{});
+  else {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+    ta.select(); try { document.execCommand("copy"); done(); } catch(e) {} ta.remove();
+  }
+}
+
+document.getElementById("btnCopyClipPreview").onclick = function(){
+  copyWithFeedback(this, document.getElementById("clipPreviewBox").textContent);
+};
+document.querySelectorAll(".copy-kv").forEach(btn => {
+  btn.onclick = () => copyWithFeedback(btn, document.getElementById(btn.dataset.copyTarget).textContent);
+});
+
+async function api(path, body){
+  const opts = { headers: { "X-SlimKVM-Token": TOKEN } };
+  if (body !== undefined) { opts.method = "POST"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error("HTTP "+r.status);
+  return r.json();
+}
+function switchTab(tab){
+  activeTab = tab;
+  document.querySelectorAll(".aui-nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === "pg-"+tab));
+  document.getElementById("crumbCur").textContent = t("nav_" + tab);
+  hideTip();
+}
+document.querySelectorAll(".aui-nav-item").forEach(btn => btn.onclick = () => switchTab(btn.dataset.tab));
+
+document.getElementById("btnLang").onclick = async () => {
+  const next = lang === "zh" ? "en" : "zh"; lang = next; applyI18n();
+  document.getElementById("o_language").value = next;
+  try { await api("/api/language", { language: next }); } catch(e) {}
+};
+
+// ---------- Remote Desktop 60 FPS WebSocket + WebCodecs H.264 Streaming ----------
+const rmCanvas = document.getElementById("rmCanvas");
+const rmCtx = rmCanvas.getContext("2d");
+const rmStage = document.getElementById("rmStage");
+const hasWebCodecs = typeof VideoDecoder === "function" && typeof EncodedVideoChunk === "function";
+
+function parseSpsCodec(u8){
+  for (let i = 0; i + 6 < u8.length; i++) {
+    let nPos = -1;
+    if (u8[i]===0 && u8[i+1]===0 && u8[i+2]===1) nPos = i + 3;
+    else if (u8[i]===0 && u8[i+1]===0 && u8[i+2]===0 && u8[i+3]===1) nPos = i + 4;
+    if (nPos > 0 && nPos + 3 < u8.length && (u8[nPos] & 0x1F) === 7) {
+      const h2 = v => v.toString(16).padStart(2, "0");
+      return `avc1.${h2(u8[nPos+1])}${h2(u8[nPos+2])}${h2(u8[nPos+3])}`;
+    }
+  }
+  return "avc1.42e028";
+}
+
+function closeDecoder(){
+  if (rmDecoder) { try { rmDecoder.close(); } catch(e) {} rmDecoder = null; }
+  rmDecKey = ""; rmGotKey = false;
+}
+
+function ensureDecoder(codecStr, w, h){
+  const key = `${codecStr}:${w}x${h}`;
+  if (rmDecoder && rmDecoder.state === "configured" && rmDecKey === key) return true;
+  closeDecoder();
+  try {
+    rmDecoder = new VideoDecoder({
+      output: frame => {
+        if (rmCanvas.width !== frame.displayWidth || rmCanvas.height !== frame.displayHeight) {
+          rmCanvas.width = frame.displayWidth; rmCanvas.height = frame.displayHeight;
+          rmFrameW = frame.displayWidth; rmFrameH = frame.displayHeight;
+        }
+        rmCtx.drawImage(frame, 0, 0);
+        frame.close();
+        rmFpsCnt++;
+      },
+      error: () => { closeDecoder(); wsSend({ kind: "keyframe" }); }
+    });
+    rmDecoder.configure({
+      codec: codecStr, codedWidth: w, codedHeight: h,
+      optimizeForLatency: true, hardwareAcceleration: "prefer-hardware"
+    });
+    rmDecKey = key;
+    return true;
+  } catch(e) { closeDecoder(); return false; }
+}
+
+function wsSend(obj){ if (rmWs && rmWs.readyState === 1) rmWs.send(JSON.stringify(obj)); }
+
+function currentStreamCfg(){
+  const mon = +document.getElementById("rmMon").value || 0;
+  const [w, kbps] = document.getElementById("rmQual").value.split(":").map(Number);
+  const fps = +document.getElementById("rmFps").value || 60;
+  return { mon, w, kbps, fps, codec: hasWebCodecs ? 1 : 0 };
+}
+
+function openRemoteForPeer(pid){
+  switchTab("remote");
+  const sel = document.getElementById("rmPeer");
+  if ([...sel.options].some(o => o.value === pid)) sel.value = pid;
+  if (rmActive) stopRemote();
+  startRemote();
+}
+
+function startRemote(){
+  const pid = document.getElementById("rmPeer").value;
+  if (!pid) { showToast(t("toast_no_peer")); return; }
+  stopRemote();
+  rmPeerId = pid; rmActive = true; rmGotKey = false;
+  rmFpsCnt = 0; rmBytesAcc = 0; rmLastPerfTick = performance.now();
+  document.getElementById("rmPlaceholder").style.display = "none";
+  document.getElementById("rmHud").style.display = "flex";
+  document.getElementById("rmPerfPill").style.display = rmShowHud ? "block" : "none";
+  const pObj = (state?.paired||[]).find(p => p.node_id === pid);
+  document.getElementById("hudPeerName").textContent = pObj ? pObj.name : pid.slice(0,8);
+  syncConnectBtn();
+  rmCanvas.focus();
+
+  const c = currentStreamCfg();
+  const wsUrl = `ws://${location.host}/ws/remote?token=${encodeURIComponent(TOKEN)}&peer=${pid}&mon=${c.mon}&w=${c.w}&kbps=${c.kbps}&fps=${c.fps}&codec=${c.codec}`;
+  const ws = new WebSocket(wsUrl);
+  ws.binaryType = "arraybuffer";
+  rmWs = ws;
+
+  ws.onmessage = async ev => {
+    if (!rmActive || ws !== rmWs || !(ev.data instanceof ArrayBuffer) || ev.data.byteLength <= 20) return;
+    const dv = new DataView(ev.data);
+    const codec = dv.getUint8(0), flags = dv.getUint8(1);
+    const w = dv.getUint16(2, true), h = dv.getUint16(4, true);
+    const encUs = dv.getUint32(6, true), seq = dv.getUint32(10, true), rttUs = dv.getUint32(14, true);
+    const isKey = (flags & 1) !== 0, isDxgi = (flags & 2) !== 0;
+    const payload = new Uint8Array(ev.data, 20);
+
+    rmLastEncMs = (encUs / 1000).toFixed(1);
+    rmLastKb = (payload.byteLength / 1024).toFixed(1);
+    rmBytesAcc += payload.byteLength;
+    rmRttMs = rttUs > 0 ? (rttUs / 1000).toFixed(1) : rmRttMs;
+    rmCodecLabel = codec === 2 ? (isDxgi ? "H.264 HW·DXGI" : "H.264 HW")
+                 : codec === 1 ? (isDxgi ? "H.264 SW·DXGI" : "H.264 SW") : "JPEG";
+
+    if (codec >= 1 && hasWebCodecs) {
+      if (isKey) {
+        const cStr = parseSpsCodec(payload);
+        if (ensureDecoder(cStr, w, h)) rmGotKey = true;
+      }
+      if (rmGotKey && rmDecoder && rmDecoder.state === "configured") {
+        if (!isKey && rmDecoder.decodeQueueSize > 4) return;
+        try {
+          rmDecoder.decode(new EncodedVideoChunk({
+            type: isKey ? "key" : "delta", timestamp: seq * 16666, data: payload
+          }));
+        } catch(e) { closeDecoder(); wsSend({ kind: "keyframe" }); }
+      }
+    } else if (codec === 0) {
+      try {
+        const bmp = await createImageBitmap(new Blob([payload], { type: "image/jpeg" }));
+        if (rmCanvas.width !== bmp.width || rmCanvas.height !== bmp.height) {
+          rmCanvas.width = bmp.width; rmCanvas.height = bmp.height;
+          rmFrameW = bmp.width; rmFrameH = bmp.height;
+        }
+        rmCtx.drawImage(bmp, 0, 0);
+        bmp.close();
+        rmFpsCnt++;
+      } catch(e) {}
+    }
+
+    const now = performance.now();
+    if (now - rmLastPerfTick >= 1000 || seq === 1) {
+      const sec = Math.max(0.05, (now - rmLastPerfTick) / 1000);
+      if (now - rmLastPerfTick >= 1000) {
+        rmFpsCur = Math.round(rmFpsCnt / sec);
+        rmMbps = ((rmBytesAcc * 8) / (sec * 1e6)).toFixed(2);
+        rmFpsCnt = 0; rmBytesAcc = 0; rmLastPerfTick = now;
+      }
+      document.getElementById("rmPerfPill").textContent =
+        `${rmCodecLabel} · ${w}×${h} · ${rmFpsCur} FPS · Enc ${rmLastEncMs}ms · ${rmLastKb}KB (${rmMbps} Mbps) · RTT ${rmRttMs}ms`;
+    }
+  };
+  ws.onclose = () => { if (ws === rmWs && rmActive) stopRemote(); };
+  ws.onerror = () => { if (ws === rmWs && rmActive) stopRemote(); };
+}
+
+function stopRemote(){
+  const ws = rmWs; rmWs = null; rmActive = false; rmPeerId = "";
+  closeDecoder();
+  if (ws) { try { if (ws.readyState === 1) ws.send(JSON.stringify({ kind: "release" })); ws.close(); } catch(e) {} }
+  document.getElementById("rmPlaceholder").style.display = "flex";
+  document.getElementById("rmHud").style.display = "none";
+  document.getElementById("rmPerfPill").style.display = "none";
+  syncConnectBtn();
+}
+
+function sendLiveReconfig(){
+  if (!rmActive) return;
+  closeDecoder();
+  const c = currentStreamCfg();
+  wsSend({ kind: "reconfig", mon: c.mon, w: c.w, kbps: c.kbps, fps: c.fps, codec: c.codec });
+}
+document.getElementById("rmMon").onchange = sendLiveReconfig;
+document.getElementById("rmQual").onchange = sendLiveReconfig;
+document.getElementById("rmFps").onchange = sendLiveReconfig;
+
+document.getElementById("btnRmConnect").onclick = () => rmActive ? stopRemote() : startRemote();
+document.getElementById("hudDisc").onclick = stopRemote;
+document.getElementById("btnRmHudToggle").onclick = function(){
+  rmShowHud = !rmShowHud;
+  this.classList.toggle("active", rmShowHud);
+  if (rmActive) document.getElementById("rmPerfPill").style.display = rmShowHud ? "block" : "none";
+};
+const toggleFs = () => {
+  if (isNativeWin) {
+    rmNativeFs = !rmNativeFs;
+    document.body.classList.toggle("rm-fs", rmNativeFs);
+    winCmd({ op: "fullscreen", on: rmNativeFs });
+    return;
+  }
+  if (!document.fullscreenElement) rmStage.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen().catch(()=>{});
+};
+document.getElementById("btnRmFullscreen").onclick = toggleFs;
+document.getElementById("hudFs").onclick = toggleFs;
+document.getElementById("hudSas").onclick = () => wsSend({ kind: "sas" });
+document.getElementById("hudRelease").onclick = () => wsSend({ kind: "release" });
+
+const toggleDrawer = () => {
+  const dr = document.getElementById("rmClipDrawer");
+  const open = dr.classList.toggle("open");
+  document.getElementById("btnRmClipDrawer").classList.toggle("active", open);
+  if (open) document.getElementById("rmClipInput").focus();
+};
+document.getElementById("btnRmClipDrawer").onclick = toggleDrawer;
+document.getElementById("hudClip").onclick = toggleDrawer;
+document.getElementById("btnCloseDrawer").onclick = toggleDrawer;
+
+async function pushDrawerClip(){
+  const inp = document.getElementById("rmClipInput");
+  const txt = inp.value; if (!txt) return;
+  await api("/api/clipboard/push", { peer: rmPeerId || document.getElementById("rmPeer").value, text: txt });
+  inp.value = ""; showToast(t("toast_clip_sent"));
+  document.getElementById("rmClipDrawer").classList.remove("open");
+  document.getElementById("btnRmClipDrawer").classList.remove("active");
+}
+document.getElementById("btnRmClipPush").onclick = pushDrawerClip;
+document.getElementById("rmClipInput").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); pushDrawerClip(); }
+});
+
+const pickRmFiles = () => {
+  if (!(rmPeerId || document.getElementById("rmPeer").value)) { showToast(t("toast_no_peer")); return; }
+  document.getElementById("rmFileInput").click();
+};
+document.getElementById("btnRmSendFile").onclick = pickRmFiles;
+document.getElementById("hudSendFile").onclick = pickRmFiles;
+document.getElementById("rmFileInput").onchange = e => {
+  const pid = rmPeerId || document.getElementById("rmPeer").value;
+  if (pid) uploadFilesToPeer(pid, e.target.files);
+  e.target.value = "";
+};
+rmStage.ondragover = e => { e.preventDefault(); rmStage.classList.add("drop-active"); };
+rmStage.ondragleave = () => rmStage.classList.remove("drop-active");
+rmStage.ondrop = e => {
+  e.preventDefault(); rmStage.classList.remove("drop-active");
+  const pid = rmPeerId || document.getElementById("rmPeer").value;
+  if (!pid) { showToast(t("toast_no_peer")); return; }
+  if (e.dataTransfer.files.length) uploadFilesToPeer(pid, e.dataTransfer.files);
+};
+
+function normCanvasCoord(e){
+  const rect = rmCanvas.getBoundingClientRect();
+  const cw = rmCanvas.width || 16, ch = rmCanvas.height || 9;
+  const scale = Math.min(rect.width / cw, rect.height / ch);
+  const drawW = cw * scale, drawH = ch * scale;
+  const offX = rect.left + (rect.width - drawW) / 2, offY = rect.top + (rect.height - drawH) / 2;
+  const nx = Math.max(0, Math.min(65535, Math.round(((e.clientX - offX) / drawW) * 65535)));
+  const ny = Math.max(0, Math.min(65535, Math.round(((e.clientY - offY) / drawH) * 65535)));
+  return [nx, ny];
+}
+
+let lastMoveSend = 0;
+rmCanvas.addEventListener("mousemove", e => {
+  if (!rmActive) return;
+  const now = performance.now(); if (now - lastMoveSend < 8) return; lastMoveSend = now;
+  const [x, y] = normCanvasCoord(e);
+  wsSend({ kind: "move", x, y, mon: +document.getElementById("rmMon").value || 0 });
+});
+const mapBtn = b => b === 0 ? 0 : b === 2 ? 1 : b === 1 ? 2 : b === 3 ? 3 : 4;
+rmCanvas.addEventListener("mousedown", e => {
+  if (!rmActive) return;
+  e.preventDefault(); rmCanvas.focus();
+  const [x, y] = normCanvasCoord(e);
+  wsSend({ kind: "move", x, y, mon: +document.getElementById("rmMon").value || 0 });
+  wsSend({ kind: "btn", b: mapBtn(e.button), down: true });
+});
+rmCanvas.addEventListener("mouseup", e => { if (!rmActive) return; e.preventDefault(); wsSend({ kind: "btn", b: mapBtn(e.button), down: false }); });
+rmCanvas.addEventListener("contextmenu", e => { if (rmActive) e.preventDefault(); });
+rmCanvas.addEventListener("wheel", e => {
+  if (!rmActive) return;
+  e.preventDefault();
+  const h = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+  const d = h ? (e.deltaX > 0 ? 120 : -120) : (e.deltaY < 0 ? 120 : -120);
+  wsSend({ kind: "wheel", h, d });
+}, { passive: false });
+rmCanvas.addEventListener("keydown", e => {
+  if (!rmActive) return;
+  const m = SC[e.code]; if (!m) return;
+  e.preventDefault(); wsSend({ kind: "key", sc: m[0], ext: !!m[1], up: false });
+});
+rmCanvas.addEventListener("keyup", e => {
+  if (!rmActive) return;
+  const m = SC[e.code]; if (!m) return;
+  e.preventDefault(); wsSend({ kind: "key", sc: m[0], ext: !!m[1], up: true });
+});
+window.addEventListener("blur", () => { if (rmActive) wsSend({ kind: "release" }); });
+
+// ---------- Streaming Direct File Transfer & Clipboard Composer ----------
+async function uploadFilesToPeer(peerId, files){
+  for (const f of files) {
+    try {
+      showToast(`${t("st_uploading")}: ${f.name} (${fmtBytes(f.size)})`);
+      const r = await fetch(`/api/files/push?peer=${peerId}&name=${encodeURIComponent(f.name)}`, {
+        method: "POST", headers: { "X-SlimKVM-Token": TOKEN }, body: f
+      });
+      const j = await r.json();
+      if (j.ok) showToast(t("toast_push_ok") + f.name);
+      else showToast(t("toast_push_fail") + ": " + f.name);
+    } catch(e) { showToast(t("toast_push_fail") + ": " + f.name); }
+    await pollPerf();
+  }
+}
+
+const tfDrop = document.getElementById("tfDropzone");
+tfDrop.onclick = () => document.getElementById("tfFileInput").click();
+document.getElementById("tfFileInput").onchange = e => {
+  const pid = document.getElementById("tfPeer").value;
+  if (!pid) { showToast(t("toast_no_peer")); return; }
+  uploadFilesToPeer(pid, e.target.files);
+  e.target.value = "";
+};
+tfDrop.ondragover = e => { e.preventDefault(); tfDrop.classList.add("over"); };
+tfDrop.ondragleave = () => tfDrop.classList.remove("over");
+tfDrop.ondrop = e => {
+  e.preventDefault(); tfDrop.classList.remove("over");
+  const pid = document.getElementById("tfPeer").value;
+  if (!pid) { showToast(t("toast_no_peer")); return; }
+  if (e.dataTransfer.files.length) uploadFilesToPeer(pid, e.dataTransfer.files);
+};
+
+const clipPushEl = document.getElementById("clipPushTxt");
+function updateClipCount(){ document.getElementById("clipCharCnt").textContent = `${clipPushEl.value.length} · Ctrl+Enter`; }
+clipPushEl.addEventListener("input", updateClipCount);
+async function pushMainClip(){
+  const txt = clipPushEl.value; if (!txt) return;
+  const pid = document.getElementById("clipTargetPeer").value;
+  await api("/api/clipboard/push", pid ? { peer: pid, text: txt } : { text: txt });
+  clipPushEl.value = ""; updateClipCount();
+  showToast(t("toast_clip_sent")); pollClipboard();
+}
+document.getElementById("btnClipPush").onclick = pushMainClip;
+clipPushEl.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); pushMainClip(); }
+});
+
+async function pollClipboard(){
+  try {
+    const c = await api("/api/clipboard");
+    const badge = document.getElementById("clipBadge");
+    badge.textContent = c.kind;
+    badge.className = "badge " + (c.kind === "empty" ? "" : c.kind === "files" ? "ok" : "info");
+    document.getElementById("clipMeta").textContent =
+      `${c.origin || "-"} · ${c.kind === "files" ? c.file_count + " files" : fmtBytes(c.size_bytes)}`;
+    document.getElementById("clipPreviewBox").textContent =
+      c.kind === "text" ? (c.text || "(empty)") :
+      c.kind === "image" ? `[PNG Image · ${fmtBytes(c.size_bytes)}]` :
+      c.kind === "files" ? `[${c.file_count} Virtual File(s) Ready for Ctrl+V]` : "-";
+  } catch(e) {}
+}
+
+// ---------- Real-Time Performance Telemetry + Area Gradient SVG Sparklines ----------
+function pushHist(arr, v){ arr.push(v); if (arr.length > HIST_LEN) arr.shift(); }
+
+function drawSpark(svgId, seriesA, seriesB, maxVal, colVarA, colVarB){
+  const svg = document.getElementById(svgId);
+  const mx = Math.max(maxVal, ...seriesA, ...(seriesB||[]), 1);
+  const gid = "g_" + svgId;
+  const ptsOf = arr => arr.map((v, i) => {
+    const x = arr.length > 1 ? (i / (HIST_LEN - 1)) * 200 : 200;
+    const y = 55 - Math.min(1, v / mx) * 48;
+    return [x, y];
+  });
+  let html = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(${colVarA})" stop-opacity=".22"/><stop offset="100%" stop-color="var(${colVarA})" stop-opacity="0"/></linearGradient></defs>`;
+  html += `<line x1="0" y1="31" x2="200" y2="31" stroke="var(--aui-border)" stroke-width="1" stroke-dasharray="2,3"/>`;
+  html += `<line x1="0" y1="55" x2="200" y2="55" stroke="var(--aui-border)" stroke-width="1"/>`;
+  if (seriesA.length > 1) {
+    const pts = ptsOf(seriesA);
+    const str = pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    const first = pts[0], last = pts[pts.length - 1];
+    html += `<polygon fill="url(#${gid})" points="${first[0].toFixed(1)},55 ${str} ${last[0].toFixed(1)},55"/>`;
+    html += `<polyline fill="none" stroke="var(${colVarA})" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${str}"/>`;
+    html += `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.6" fill="var(${colVarA})"/>`;
+  }
+  if (seriesB && seriesB.length > 1) {
+    const str2 = ptsOf(seriesB).map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    html += `<polyline fill="none" stroke="var(${colVarB})" stroke-width="1.5" stroke-dasharray="3,2.5" stroke-linejoin="round" points="${str2}"/>`;
+  }
+  svg.innerHTML = html;
+}
+
+async function pollPerf(){
+  try {
+    const rPeer = document.getElementById("pfRemotePeer").value;
+    const data = await api("/api/perf" + (rPeer ? `?peer=${rPeer}` : ""));
+    const L = data.local, R = data.remote;
+    const cpu = L.cpu_pct_10 / 10, rcpu = R ? R.cpu_pct_10 / 10 : null;
+    pushHist(hist.cpu, cpu);
+    if (rcpu !== null) pushHist(hist.rcpu, rcpu); else hist.rcpu.length = 0;
+    pushHist(hist.mem, L.mem_pct);
+    if (R) pushHist(hist.rmem, R.mem_pct); else hist.rmem.length = 0;
+    pushHist(hist.tx, L.net_tx_bps / 1024);
+    pushHist(hist.rx, L.net_rx_bps / 1024);
+    pushHist(hist.fps, rmActive ? rmFpsCur : 0);
+
+    document.getElementById("pfCpuVal").textContent = cpu.toFixed(1) + "%";
+    const cpuB = document.getElementById("pfCpuRemote");
+    cpuB.textContent = rcpu !== null ? `R ${rcpu.toFixed(1)}%` : "Local";
+    cpuB.className = "badge " + (rcpu !== null ? "info" : "");
+    document.getElementById("pfUptime").textContent = `Up ${Math.floor(L.uptime_sec/60)}m ${L.uptime_sec%60}s`;
+
+    document.getElementById("pfMemVal").textContent = L.mem_pct + "%";
+    const memB = document.getElementById("pfMemRemote");
+    memB.textContent = R ? `R ${R.mem_pct}%` : "Local";
+    memB.className = "badge " + (R ? "warn" : "");
+    document.getElementById("pfMemSub").textContent =
+      `${(L.mem_used_mb/1024).toFixed(1)}/${(L.mem_total_mb/1024).toFixed(1)} GB · App ${(L.proc_mem_kb/1024).toFixed(1)} MB`;
+
+    document.getElementById("pfNetVal").textContent = fmtBytes(L.net_tx_bps + L.net_rx_bps) + "/s";
+    document.getElementById("pfNetSub").textContent =
+      `↑${fmtBytes(L.net_tx_bps)}/s · ↓${fmtBytes(L.net_rx_bps)}/s (Σ ${fmtBytes(L.net_tx_total+L.net_rx_total)})`;
+
+    const selPeerObj = (data.peers||[]).find(p => p.node_id === (rPeer || rmPeerId)) || (data.peers||[]).find(p => p.online);
+    const rttMsVal = selPeerObj && selPeerObj.online ? selPeerObj.rtt_us / 1000 : null;
+    const rttB = document.getElementById("pfRttBadge");
+    rttB.textContent = rttMsVal !== null ? rttMsVal.toFixed(1) + " ms" : "- ms";
+    rttB.className = "badge " + (rttMsVal === null ? "" : rttMsVal < 5 ? "ok" : rttMsVal < 20 ? "info" : "warn");
+    document.getElementById("pfFpsVal").textContent = (rmActive ? rmFpsCur : 0) + " FPS";
+    document.getElementById("pfVidSub").textContent = `Enc ${(L.last_encode_us/1000).toFixed(1)}ms · ${L.input_eps} ev/s`;
+
+    drawSpark("chCpu", hist.cpu, hist.rcpu, 100, "--aui-chart-1", "--aui-chart-4");
+    drawSpark("chMem", hist.mem, hist.rmem, 100, "--aui-chart-2", "--aui-chart-3");
+    drawSpark("chNet", hist.tx, hist.rx, 128, "--aui-chart-1", "--aui-chart-2");
+    drawSpark("chFps", hist.fps, null, 60, "--aui-chart-3", null);
+
+    // Peer latency table
+    const tbl = document.getElementById("pfPeerTable");
+    const peers = data.peers || [];
+    tbl.innerHTML = peers.length ? peers.map(p => {
+      const ms = p.rtt_us / 1000;
+      const rCls = !p.online ? "" : ms < 5 ? "ok" : ms < 20 ? "info" : "warn";
+      return `<tr>
+        <td><b>${esc(p.name)}</b> <span class="tnum" style="color:var(--aui-muted);font-size:11.5px;margin-left:4px">${p.node_id.slice(0,8)}</span></td>
+        <td><span class="badge ${p.online?'ok':''}"><span class="dot ${p.online?'ok':''}" style="width:6px;height:6px;box-shadow:none"></span>${p.online?t("tag_online"):t("tag_offline")}</span></td>
+        <td><span class="badge tnum ${rCls}">${p.online ? ms.toFixed(2)+" ms" : "-"}</span></td>
+        <td style="text-align:right">${p.online ? `<button class="btn sm pf-rm" data-pid="${p.node_id}">${t("btn_remote")}</button>` : ""}</td>
+      </tr>`;
+    }).join("") : `<tr><td colspan="4" style="color:var(--aui-muted);text-align:center;padding:18px">${t("empty_pair")}</td></tr>`;
+    tbl.querySelectorAll(".pf-rm").forEach(b => b.onclick = () => openRemoteForPeer(b.dataset.pid));
+
+    // Attachment-style Transfer History
+    const xl = document.getElementById("xferList");
+    const xfers = data.transfers || [];
+    const activeCnt = xfers.filter(x => x.status === 0).length;
+    document.getElementById("navXferPill").textContent = activeCnt ? String(activeCnt) : "";
+    xl.innerHTML = xfers.length ? xfers.map(x => {
+      const pct = x.total_bytes > 0 ? Math.min(100, Math.round(x.done_bytes * 100 / x.total_bytes)) : 100;
+      const stCls = x.status === 1 ? "ok" : x.status === 2 ? "danger" : "info";
+      const stTxt = x.status === 1 ? t("st_done") : x.status === 2 ? t("st_fail") : t("st_uploading");
+      const dirIco = x.is_upload
+        ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>'
+        : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
+      return `<div class="aui-attach">
+        <div class="aui-attach-ico ${x.is_upload?'up':'dn'}">${dirIco}</div>
+        <div class="aui-attach-body">
+          <div class="aui-attach-top">
+            <span class="aui-attach-name" title="${esc(x.file_name)}">${esc(x.file_name)}</span>
+            <span class="badge tnum ${stCls}">${stTxt} · ${x.status===0 ? pct+"% · " : ""}${fmtBytes(x.speed_bps)}/s</span>
+          </div>
+          <div class="aui-attach-sub"><span>${esc(x.peer_name)}</span><span>·</span><span class="tnum">${fmtBytes(x.done_bytes)} / ${fmtBytes(x.total_bytes)}</span></div>
+          <div class="prog-bar"><div class="prog-fill ${stCls}" style="width:${pct}%"></div></div>
+        </div>
+      </div>`;
+    }).join("") : `<div class="empty" style="min-height:84px">${t("empty_xfer")}</div>`;
+  } catch(e) {}
+}
+
+// ---------- State, Layout, Devices & Options ----------
+function syncPeerSelectors(){
+  const online = (state?.paired || []).filter(p => p.online);
+  const fill = (id, emptyLabel, includeAll) => {
+    const sel = document.getElementById(id);
+    const prev = sel.value;
+    let html = includeAll ? `<option value="">${emptyLabel}</option>` : (!online.length ? `<option value="">${emptyLabel}</option>` : "");
+    for (const p of online) html += `<option value="${p.node_id}">${esc(p.name)} (${esc(p.ip)})</option>`;
+    if (sel.innerHTML !== html) { sel.innerHTML = html; if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev; }
+  };
+  fill("rmPeer", t("no_online"), false);
+  fill("tfPeer", t("no_online"), false);
+  fill("clipTargetPeer", t("all_peers"), true);
+  fill("pfRemotePeer", t("pf_none"), true);
+}
+
+function syncDirtyIndicators(){
+  document.getElementById("layoutDirtyBadge").style.display = dirtyLayout ? "inline-flex" : "none";
+  document.getElementById("optDirtyBadge").style.display = dirtyOpts ? "inline-flex" : "none";
+  document.getElementById("navOptPill").textContent = dirtyOpts ? "•" : "";
+}
+
+function renderStatus(){
+  const dot = document.getElementById("stDot"), txt = document.getElementById("stText");
+  dot.className = "dot";
+  let label = t("st_disc");
+  if (state.status === "remote") { dot.classList.add("remote"); label = t("st_remote") + (state.active_target_name ? " · "+state.active_target_name : ""); }
+  else if (state.status === "local") { dot.classList.add("ok","pulse"); label = t("st_local"); }
+  else if (state.status === "error") { dot.classList.add("err"); label = t("st_err"); }
+  txt.textContent = label;
+  document.getElementById("stBoxRow").dataset.tip = label;
+
+  const onlineCnt = (state.paired || []).filter(p => p.online).length;
+  const topPill = document.getElementById("topOnlinePill"), topDot = document.getElementById("topDot");
+  topPill.className = "badge " + (onlineCnt > 0 ? "ok" : "");
+  topDot.className = "dot " + (onlineCnt > 0 ? "ok" : "");
+  topDot.style.boxShadow = "none";
+  document.getElementById("topPeerTxt").textContent = `${onlineCnt} ${t("online_unit")}`;
+  document.getElementById("navPeerPill").textContent = onlineCnt ? String(onlineCnt) : "";
+  document.getElementById("navNodePill").textContent = (state.nodes || []).length ? String(state.nodes.length) : "";
+
+  document.getElementById("btnPause").classList.toggle("on", !!state.paused);
+  document.getElementById("btnLock").classList.toggle("on", !!state.locked_local);
+  document.getElementById("layoutVer").textContent = "v" + state.layout_version;
+  document.getElementById("iNodeId").textContent = state.local_node_id;
+  document.getElementById("iName").textContent = state.local_name + (state.portable ? " (Portable)" : "");
+  document.getElementById("iPorts").textContent = `UDP ${state.discovery_port} / TCP ${state.ctrl_port} / TCP ${state.data_port}`;
+  document.getElementById("recvSizeText").textContent = (state.recv_bytes / 1048576).toFixed(1) + " MB";
+}
+
+function renderStage(){
+  const stage = document.getElementById("layoutStage"); stage.innerHTML = "";
+  const map = new Map(); for (const n of draftNodes) map.set(`${n.grid_x},${n.grid_y}`, n);
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 4; x++) {
+    const cell = document.createElement("div"); cell.className = "cell";
+    cell.innerHTML = `<span class="cell-coord">${x},${y}</span>`;
+    cell.ondragover = e => { e.preventDefault(); cell.classList.add("drag-over"); };
+    cell.ondragleave = () => cell.classList.remove("drag-over");
+    cell.ondrop = e => {
+      e.preventDefault(); cell.classList.remove("drag-over");
+      const src = draftNodes.find(n => n.node_id === dragNodeId); if (!src) return;
+      const dst = draftNodes.find(n => n.grid_x === x && n.grid_y === y);
+      if (dst && dst !== src) { dst.grid_x = src.grid_x; dst.grid_y = src.grid_y; }
+      src.grid_x = x; src.grid_y = y; dirtyLayout = true; syncDirtyIndicators(); renderStage();
+    };
+    const node = map.get(`${x},${y}`);
+    if (node) {
+      const card = document.createElement("div");
+      card.className = "pc-card " + (node.is_local ? "local" : node.online ? "online" : "");
+      card.draggable = true;
+      card.ondragstart = () => { dragNodeId = node.node_id; card.classList.add("dragging"); };
+      card.ondragend = () => { dragNodeId = null; card.classList.remove("dragging"); };
+      card.ondblclick = () => openRename(node);
+      const mons = (node.monitors && node.monitors.length) ? node.monitors : [{w:1920,h:1080}];
+      const monsHtml = mons.slice(0,3).map(m => {
+        const mw = Math.min(54, Math.round(30 * Math.max(0.8, Math.min(2.3, (m.w||1920)/(m.h||1080)))));
+        return `<div class="mon-wrap"><div class="mon-mini" style="width:${mw}px;height:30px"></div><div class="mon-stand"></div></div>`;
+      }).join("");
+      const tag = node.is_local ? `<span class="badge ok">${t("tag_local")}</span>`
+                : node.online ? `<button class="btn sm primary pc-rm">${t("btn_remote")}</button>`
+                : `<span class="badge">${t("tag_offline")}</span>`;
+      const dotCls = node.is_local ? "ok" : node.online ? "remote" : "";
+      card.innerHTML = `<div class="pc-top"><div class="pc-name-wrap"><span class="dot ${dotCls}" style="box-shadow:none"></span><div class="pc-name">${esc(node.name)}</div></div><button class="pc-edit" aria-label="Rename"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button></div><div class="mon-box">${monsHtml}</div><div class="pc-foot">${tag}<span class="tnum">${mons.length} ${t("monitors_unit")}</span></div>`;
+      card.querySelector(".pc-edit").onclick = e => { e.stopPropagation(); openRename(node); };
+      const rBtn = card.querySelector(".pc-rm");
+      if (rBtn) rBtn.onclick = e => { e.stopPropagation(); openRemoteForPeer(node.node_id); };
+      const rN = map.get(`${x+1},${y}`); if (node.online && rN && rN.online) { const a = document.createElement("div"); a.className="edge-arrow r"; a.textContent="⇄"; card.appendChild(a); }
+      const bN = map.get(`${x},${y+1}`); if (node.online && bN && bN.online) { const a = document.createElement("div"); a.className="edge-arrow b"; a.textContent="⇅"; card.appendChild(a); }
+      cell.appendChild(card);
+    }
+    stage.appendChild(cell);
+  }
+}
+
+function renderDevices(){
+  const dl = document.getElementById("discList"), pl = document.getElementById("pairList");
+  const disc = state.discovered || [], paired = state.paired || [];
+  document.getElementById("cntDisc").textContent = disc.length;
+  document.getElementById("cntPair").textContent = paired.length;
+  const monIco = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+  dl.innerHTML = disc.length ? "" : `<div class="empty">${monIco}<span>${t("empty_disc")}</span></div>`;
+  for (const d of disc) {
+    const row = document.createElement("div"); row.className = "dev-item";
+    row.innerHTML = `<div class="dev-lead"><div class="dev-avatar">${monIco}</div><div class="dev-info"><div class="dev-name">${esc(d.name)}</div><div class="dev-meta">${esc(d.ip)}:${d.ctrl_port}</div></div></div><button class="btn sm primary">${t("btn_pair")}</button>`;
+    row.querySelector("button").onclick = async () => { await api("/api/pair",{ip:d.ip,port:d.ctrl_port}); showToast(t("toast_pair")); };
+    dl.appendChild(row);
+  }
+  pl.innerHTML = paired.length ? "" : `<div class="empty">${monIco}<span>${t("empty_pair")}</span></div>`;
+  for (const p of paired) {
+    const row = document.createElement("div"); row.className = "dev-item";
+    const ms = p.rtt_us / 1000;
+    const rtt = p.online ? `${ms.toFixed(1)} ms` : t("tag_offline");
+    const rCls = !p.online ? "" : ms < 5 ? "ok" : ms < 20 ? "info" : "warn";
+    row.innerHTML = `<div class="dev-lead"><div class="dev-avatar ${p.online?'online':''}">${monIco}</div><div class="dev-info"><div class="dev-name">${esc(p.name)} <span class="badge tnum ${rCls}">${rtt}</span></div><div class="dev-meta">${esc(p.ip)} · ${p.node_id.slice(0,8)}</div></div></div>
+      <div class="actions">
+        ${p.online ? `<button class="btn sm primary rm-go">${t("btn_remote")}</button>` : ""}
+        <label class="sw" data-tip-key="allow_ctrl" data-tip-pos="top"><input type="checkbox" ${p.allow_control_me?'checked':''}><span></span></label>
+        <button class="btn sm danger rm-del">${t("btn_unpair")}</button>
+      </div>`;
+    const go = row.querySelector(".rm-go"); if (go) go.onclick = () => openRemoteForPeer(p.node_id);
+    row.querySelector("input").onchange = async e => { await api("/api/peer/allow",{node_id:p.node_id,allow:e.target.checked}); await poll(); };
+    row.querySelector(".rm-del").onclick = async () => { await api("/api/unpair",{node_id:p.node_id}); showToast(t("toast_unpair")); await poll(); };
+    pl.appendChild(row);
+  }
+}
+
+function populateOptions(o){
+  if (dirtyOpts) return;
+  document.getElementById("o_edge_delay_ms").value = o.edge_delay_ms;
+  document.getElementById("o_dead_corner_px").value = o.dead_corner_px;
+  for (const [id,k] of [["o_proportional","proportional_mapping"],["o_raw_input","raw_input_mode"],["o_game_mode","game_mode_relative"],["o_sw_cursor","draw_software_cursor"],["o_fullscreen","disable_in_fullscreen"],["o_focus_steal","focus_steal_on_leave"],["o_clip_text","clip_text"],["o_clip_image","clip_image"],["o_clip_files","clip_files"],["o_target_only","clip_target_only"],["o_no_history","clip_exclude_history"],["o_cut_delete","cut_delete_source"],["o_autostart","autostart"]])
+    document.getElementById(id).checked = !!o[k];
+  document.getElementById("o_log_level").value = String(o.log_level);
+  document.getElementById("o_language").value = o.language || "auto";
+}
+document.querySelectorAll("#pg-options input,#pg-options select").forEach(el => el.addEventListener("change", () => { dirtyOpts = true; syncDirtyIndicators(); }));
+document.getElementById("btnSaveOpt").onclick = async () => {
+  await api("/api/options", {
+    edge_delay_ms:+document.getElementById("o_edge_delay_ms").value||0, dead_corner_px:+document.getElementById("o_dead_corner_px").value||0,
+    proportional_mapping:document.getElementById("o_proportional").checked, raw_input_mode:document.getElementById("o_raw_input").checked,
+    game_mode_relative:document.getElementById("o_game_mode").checked, draw_software_cursor:document.getElementById("o_sw_cursor").checked,
+    disable_in_fullscreen:document.getElementById("o_fullscreen").checked, focus_steal_on_leave:document.getElementById("o_focus_steal").checked,
+    clip_text:document.getElementById("o_clip_text").checked, clip_image:document.getElementById("o_clip_image").checked,
+    clip_files:document.getElementById("o_clip_files").checked, clip_target_only:document.getElementById("o_target_only").checked,
+    clip_exclude_history:document.getElementById("o_no_history").checked, cut_delete_source:document.getElementById("o_cut_delete").checked,
+    autostart:document.getElementById("o_autostart").checked, log_level:+document.getElementById("o_log_level").value||2,
+    language:document.getElementById("o_language").value
+  });
+  dirtyOpts = false; syncDirtyIndicators(); await poll(); showToast(t("toast_saved"));
+};
+document.getElementById("btnApplyLayout").onclick = async () => {
+  await api("/api/layout", { nodes: draftNodes.map(n => ({node_id:n.node_id,grid_x:n.grid_x,grid_y:n.grid_y,name:n.name})) });
+  dirtyLayout = false; syncDirtyIndicators(); await poll(); showToast(t("toast_layout"));
+};
+document.getElementById("btnResetLayout").onclick = async () => { await api("/api/layout/reset",{}); dirtyLayout=false; syncDirtyIndicators(); await poll(); showToast(t("toast_layout")); };
+
+const bindAct = (id, act, tk) => { document.getElementById(id).onclick = async () => { await api("/api/action",{action:act}); if(tk) showToast(t(tk)); await poll(); }; };
+bindAct("btnPause","toggle_pause"); bindAct("btnLock","toggle_lock"); bindAct("btnRefreshDev","refresh","toast_refresh");
+bindAct("btnReconnect","reconnect","toast_reconnect"); bindAct("btnCleanRecv","clean_recv","toast_clean");
+bindAct("btnOpenLog","open_log"); bindAct("btnDlCopy","dl_copy"); bindAct("btnDlFolder","dl_folder");
+
+const mAdd = document.getElementById("mAddIp"), mRen = document.getElementById("mRename");
+function closeModals(){ mAdd.classList.remove("open"); mRen.classList.remove("open"); }
+[mAdd, mRen].forEach(m => m.addEventListener("click", e => { if (e.target === m) m.classList.remove("open"); }));
+document.getElementById("btnAddIp").onclick = () => { mAdd.classList.add("open"); setTimeout(() => document.getElementById("inIp").focus(), 40); };
+document.getElementById("mCancel").onclick = () => mAdd.classList.remove("open");
+async function submitAddIp(){
+  const ip = document.getElementById("inIp").value.trim(), port = +document.getElementById("inPort").value||47321;
+  if (!ip) { showToast(t("toast_bad_ip")); return; }
+  mAdd.classList.remove("open"); await api("/api/pair",{ip,port}); showToast(t("toast_pair"));
+}
+document.getElementById("mOk").onclick = submitAddIp;
+document.getElementById("inIp").addEventListener("keydown", e => { if (e.key === "Enter") submitAddIp(); });
+document.getElementById("inPort").addEventListener("keydown", e => { if (e.key === "Enter") submitAddIp(); });
+
+function openRename(n){ renameTargetId=n.node_id; const i=document.getElementById("inRename"); i.value=n.name; mRen.classList.add("open"); setTimeout(() => { i.focus(); i.select(); }, 40); }
+document.getElementById("rCancel").onclick = () => mRen.classList.remove("open");
+function submitRename(){
+  const v = document.getElementById("inRename").value.trim();
+  if (v && renameTargetId) { const n = draftNodes.find(x => x.node_id === renameTargetId); if (n) { n.name=v; dirtyLayout=true; syncDirtyIndicators(); renderStage(); } }
+  mRen.classList.remove("open");
+}
+document.getElementById("rOk").onclick = submitRename;
+document.getElementById("inRename").addEventListener("keydown", e => { if (e.key === "Enter") submitRename(); });
+
+// Keyboard shortcuts: Escape closes modals/drawer, '[' toggles sidebar rail
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    if (rmNativeFs) {
+      rmNativeFs = false;
+      document.body.classList.remove("rm-fs");
+      winCmd({ op: "fullscreen", on: false });
+      return;
+    }
+    closeModals();
+    document.getElementById("rmClipDrawer").classList.remove("open");
+    document.getElementById("btnRmClipDrawer").classList.remove("active");
+    return;
+  }
+  const tag = (e.target && e.target.tagName) || "";
+  if (e.key === "[" && !e.ctrlKey && !e.altKey && !e.metaKey && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && e.target !== rmCanvas) {
+    applyRail(!shellEl.classList.contains("collapsed"));
+  }
+});
+
+async function poll(){
+  try {
+    const s = await api("/api/state");
+    state = s;
+    if (s.native_window && !isNativeWin) {
+      isNativeWin = true;
+      sessionStorage.setItem("skvm_native", "1");
+      document.body.classList.add("native-win");
+    }
+    if (isNativeWin) syncWinChrome(!!s.maximized, !!s.fullscreen);
+    const eff = s.effective_lang === "zh" ? "zh" : "en";
+    if (lang !== eff) lang = eff;
+    if (!dirtyLayout) draftNodes = (s.nodes || []).map(n => ({...n}));
+    applyI18n(); populateOptions(s.options);
+  } catch(e) {}
+}
+applyI18n();
+poll(); pollPerf(); pollClipboard();
+setInterval(poll, 2000);
+setInterval(pollPerf, 1000);
+setInterval(pollClipboard, 2000);
+</script>
+</body>
+</html>

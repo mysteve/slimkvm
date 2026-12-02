@@ -1,0 +1,22 @@
+# Rust / Cargo build outputs
+**/target/
+*.pdb
+
+# Node / Vite / Tauri frontend outputs
+apps/desktop/node_modules/
+apps/desktop/dist/
+apps/desktop/src-tauri/gen/
+
+# Runtime & user local data
+*.log
+config.ini
+portable.ini
+key.bin
+recv/
+
+# Local planning / internal docs
+方案-*.md
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
