@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/desktop/src/assets/icons/app.png" width="84" height="84" alt="SlimKVM Logo" />
+  <img src="apps/desktop/src/assets/icons/app.png" width="76" height="76" alt="SlimKVM Logo" />
 </p>
 
 <h1 align="center">SlimKVM</h1>
@@ -7,6 +7,21 @@
 <p align="center">
   <strong>用一套键鼠无缝控制多台 Windows 电脑</strong><br />
   局域网点对点加密 · 60 FPS 远程桌面 · 文件流式直传 · 跨机剪贴板同步 · 关窗即释内存
+</p>
+
+<p align="center">
+  <a href="https://github.com/mysteve/slimkvm/releases/latest">
+    <img src="https://img.shields.io/github/v/release/mysteve/slimkvm?style=flat-square&color=10b981&label=Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/mysteve/slimkvm/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/mysteve/slimkvm/ci.yml?style=flat-square&label=CI" alt="CI Status" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0ea5e9?style=flat-square" alt="Windows 10/11 x64" />
+  <img src="https://img.shields.io/badge/Stack-Rust%20%2B%20Tauri%20v2%20%2B%20React%2019-18181b?style=flat-square" alt="Tech Stack" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/hero-banner.webp" width="100%" alt="SlimKVM 多机跨屏协同与加密传输展示图" />
 </p>
 
 ---
@@ -51,7 +66,8 @@
 slimkvm/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                 # GitHub Actions：自动跑 Rust 核心测试、体积门禁与前端构建检查
+│       ├── ci.yml                 # GitHub Actions：自动跑 Rust 核心测试、体积门禁与前端构建检查
+│       └── release.yml            # GitHub Actions：打 tag 自动编译 Windows 安装版/绿色版/极简版并发布 Release
 ├── apps/
 │   └── desktop/                   # 【主程序】Tauri v2 桌面控制端
 │       ├── public/                # 静态图标（favicon）
@@ -68,6 +84,9 @@ slimkvm/
 │       ├── src/                   # 键鼠 Hook、加密网络、DXGI/H.264 远控、文件直传、剪贴板、本地 WebUI
 │       ├── tests/                 # 加密、协议、WIC、COM 虚拟文件等 16 项集成测试
 │       └── webui/                 # 极简独立版使用的内嵌单文件 WebUI
+├── docs/
+│   └── assets/
+│       └── hero-banner.webp       # README 顶部 16:9 视觉宣传图
 ├── scripts/
 │   └── check_size.ps1             # 极简独立版体积与零 CRT 依赖检查脚本
 ├── .gitignore
