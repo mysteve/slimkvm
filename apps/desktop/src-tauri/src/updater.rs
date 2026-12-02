@@ -25,6 +25,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 const INTERNET_SCHEME_HTTPS: i32 = 2;
 
 const LATEST_RELEASE_API: &str = "https://api.github.com/repos/mysteve/slimkvm/releases/latest";
+const LATEST_RELEASE_WEB: &str = "https://github.com/mysteve/slimkvm/releases/latest";
+const RELEASES_ATOM_URL: &str = "https://github.com/mysteve/slimkvm/releases.atom";
+const RELEASE_DOWNLOAD_BASE: &str = "https://github.com/mysteve/slimkvm/releases/download";
 const RELEASES_URL: &str = "https://github.com/mysteve/slimkvm/releases";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -68,6 +71,11 @@ struct GhAsset {
     name: String,
     browser_download_url: String,
     size: u64,
+}
+
+#[derive(Deserialize)]
+struct GhWebLatest {
+    tag_name: String,
 }
 
 pub fn current_version() -> &'static str {
@@ -398,15 +406,107 @@ fn bytes_to_hex(bytes: &[u8]) -> String {
     out
 }
 
-pub fn check_latest_sync() -> Result<UpdateInfo, String> {
-    let cur = current_version().to_string();
-    let mode = detect_install_mode().to_string();
+fn parse_sha256sums_assets(sums_text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for line in sums_text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let Some(hash) = parts.next() else { continue };
+        let Some(raw_name) = parts.next() else { continue };
+        let name = raw_name.trim_start_matches('*');
+        if hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) && !name.is_empty() {
+            names.push(name.to_string());
+        }
+    }
+    names
+}
+
+fn unescape_html(s: &str) -> String {
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+fn html_to_plain_notes(escaped_html: &str) -> String {
+    let html = unescape_html(escaped_html)
+        .replace("</li>", "\n")
+        .replace("<li>", "- ")
+        .replace("</p>", "\n")
+        .replace("</h2>", "\n")
+        .replace("</h3>", "\n")
+        .replace("<br>", "\n")
+        .replace("<br/>", "\n")
+        .replace("<br />", "\n");
+    let mut out = String::with_capacity(html.len());
+    let mut in_tag = false;
+    for ch in html.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    let mut lines = Vec::new();
+    for line in out.lines() {
+        let t = line.trim();
+        if !t.is_empty() {
+            // Stop before the repetitive download selection table in release notes
+            if t.starts_with("下载选择建议") || t.starts_with("Download Options") {
+                break;
+            }
+            lines.push(t.to_string());
+        }
+    }
+    lines.join("\n")
+}
+
+fn extract_xml_tag<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}");
+    let start_pos = xml.find(&open)?;
+    let after_open = &xml[start_pos + open.len()..];
+    let gt = after_open.find('>')?;
+    let body = &after_open[gt + 1..];
+    let close = format!("</{tag}>");
+    let end_pos = body.find(&close)?;
+    Some(&body[..end_pos])
+}
+
+fn parse_atom_release_entry(atom_xml: &str, tag_name: &str) -> Option<(String, String)> {
+    let marker = format!("/releases/tag/{tag_name}\"");
+    let mut rest = atom_xml;
+    while let Some(es) = rest.find("<entry>") {
+        let sub = &rest[es..];
+        let Some(ee) = sub.find("</entry>") else { break };
+        let entry = &sub[..ee + 8];
+        if entry.contains(&marker) {
+            let updated = extract_xml_tag(entry, "updated")
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let notes = extract_xml_tag(entry, "content")
+                .map(html_to_plain_notes)
+                .unwrap_or_default();
+            return Some((updated, notes));
+        }
+        rest = &sub[ee + 8..];
+    }
+    None
+}
+
+fn check_via_github_api(cur: &str, mode: &str) -> Result<UpdateInfo, String> {
     let body = http_get_text(LATEST_RELEASE_API, Some("application/vnd.github+json"))?;
-    let rel: GhRelease =
-        serde_json::from_str(&body).map_err(|e| format!("Failed to parse GitHub release JSON: {e}"))?;
+    let rel: GhRelease = serde_json::from_str(&body)
+        .map_err(|e| format!("Failed to parse GitHub release JSON: {e}"))?;
 
     let latest_ver = rel.tag_name.trim_start_matches(['v', 'V']).to_string();
-    let has_update = is_newer_version(&rel.tag_name, &cur);
+    let has_update = is_newer_version(&rel.tag_name, cur);
     let assets = rel.assets.unwrap_or_default();
 
     let pick_asset = |suffix: &str| {
@@ -435,11 +535,11 @@ pub fn check_latest_sync() -> Result<UpdateInfo, String> {
     };
 
     Ok(UpdateInfo {
-        current_version: cur,
+        current_version: cur.to_string(),
         latest_version: latest_ver,
         tag_name: rel.tag_name,
         has_update,
-        install_mode: mode,
+        install_mode: mode.to_string(),
         release_url: rel.html_url.unwrap_or_else(|| RELEASES_URL.to_string()),
         published_at: rel.published_at.unwrap_or_default(),
         notes: rel.body.unwrap_or_default(),
@@ -450,6 +550,91 @@ pub fn check_latest_sync() -> Result<UpdateInfo, String> {
             .map(|c| c.browser_download_url.clone())
             .unwrap_or_default(),
     })
+}
+
+/// Fallback when `api.github.com` returns 403/429 (e.g. shared proxy exit IP exhausted the
+/// 60 req/hr anonymous REST API quota). Uses `github.com/releases/latest` (`Accept: application/json`)
+/// + `SHA256SUMS.txt` + `releases.atom`, which do not consume the REST API rate limit.
+fn check_via_github_web(cur: &str, mode: &str) -> Result<UpdateInfo, String> {
+    let body = http_get_text(LATEST_RELEASE_WEB, Some("application/json"))?;
+    let web: GhWebLatest = serde_json::from_str(&body)
+        .map_err(|e| format!("Failed to parse GitHub latest release info: {e}"))?;
+
+    let tag_name = web.tag_name.trim().to_string();
+    if tag_name.is_empty() || !tag_name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')) {
+        return Err("Invalid release tag returned by GitHub".into());
+    }
+
+    let latest_ver = tag_name.trim_start_matches(['v', 'V']).to_string();
+    let has_update = is_newer_version(&tag_name, cur);
+    let release_url = format!("{RELEASES_URL}/tag/{tag_name}");
+    let checksums_url = format!("{RELEASE_DOWNLOAD_BASE}/{tag_name}/SHA256SUMS.txt");
+
+    let mut asset_names = http_get_text(&checksums_url, None)
+        .map(|txt| parse_sha256sums_assets(&txt))
+        .unwrap_or_default();
+    if asset_names.is_empty() {
+        asset_names.push(format!("SlimKVM-{tag_name}-win64-setup.exe"));
+        asset_names.push(format!("SlimKVM-{tag_name}-win64-portable.exe"));
+    }
+
+    let pick_name = |suffix: &str| {
+        asset_names
+            .iter()
+            .find(|n| n.to_ascii_lowercase().ends_with(suffix))
+            .cloned()
+    };
+    let asset_name = if mode == "installer" {
+        pick_name("-win64-setup.exe")
+            .or_else(|| pick_name("-setup.exe"))
+            .or_else(|| pick_name("-win64-portable.exe"))
+            .unwrap_or_default()
+    } else {
+        pick_name("-win64-portable.exe")
+            .or_else(|| pick_name("-portable.exe"))
+            .or_else(|| pick_name("-win64-setup.exe"))
+            .unwrap_or_default()
+    };
+    let asset_url = if asset_name.is_empty() {
+        String::new()
+    } else {
+        format!("{RELEASE_DOWNLOAD_BASE}/{tag_name}/{asset_name}")
+    };
+
+    let (published_at, notes) = http_get_text(RELEASES_ATOM_URL, Some("application/atom+xml"))
+        .ok()
+        .and_then(|xml| parse_atom_release_entry(&xml, &tag_name))
+        .unwrap_or_default();
+
+    Ok(UpdateInfo {
+        current_version: cur.to_string(),
+        latest_version: latest_ver,
+        tag_name,
+        has_update,
+        install_mode: mode.to_string(),
+        release_url,
+        published_at,
+        notes,
+        asset_name,
+        asset_url,
+        asset_size: 0,
+        checksums_url,
+    })
+}
+
+pub fn check_latest_sync() -> Result<UpdateInfo, String> {
+    let cur = current_version();
+    let mode = detect_install_mode();
+    match check_via_github_api(cur, mode) {
+        Ok(info) => Ok(info),
+        Err(api_err) => check_via_github_web(cur, mode).map_err(|web_err| {
+            if api_err.contains("403") || api_err.contains("429") {
+                format!("GitHub API 限流且备用检查失败（{web_err}）")
+            } else {
+                api_err
+            }
+        }),
+    }
 }
 
 fn sanitize_filename(name: &str) -> String {
@@ -697,5 +882,26 @@ mod tests {
             Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
         );
         assert!(parse_expected_sha256(sample, "missing.exe").is_none());
+        let names = parse_sha256sums_assets(sample);
+        assert_eq!(names.len(), 2);
+        assert_eq!(names[0], "SlimKVM-v0.2.0-win64-portable.exe");
+    }
+
+    #[test]
+    fn test_parse_atom_release_entry() {
+        let atom = r#"<feed><entry><updated>2026-12-02T06:54:07Z</updated><link href="https://github.com/mysteve/slimkvm/releases/tag/v0.1.3"/><content type="html">&lt;h3&gt;本次发布摘要&lt;/h3&gt;&lt;p&gt;修复远程连接问题&lt;/p&gt;&lt;h3&gt;下载选择建议&lt;/h3&gt;&lt;p&gt;ignored&lt;/p&gt;</content></entry></feed>"#;
+        let (ts, notes) = parse_atom_release_entry(atom, "v0.1.3").expect("entry parsed");
+        assert_eq!(ts, "2026-12-02T06:54:07Z");
+        assert!(notes.contains("修复远程连接问题"));
+        assert!(!notes.contains("ignored"));
+    }
+
+    #[test]
+    #[ignore]
+    fn test_live_check_latest_via_system_proxy() {
+        let info = check_latest_sync().expect("live check_latest_sync should succeed even if API is rate-limited");
+        println!("LIVE CHECK OK: tag={} asset={} url={} notes_len={}", info.tag_name, info.asset_name, info.asset_url, info.notes.len());
+        assert!(!info.tag_name.is_empty());
+        assert!(info.asset_url.starts_with("https://github.com/mysteve/slimkvm/releases/download/"));
     }
 }
