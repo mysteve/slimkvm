@@ -718,6 +718,9 @@ fn handle_remote_input_json(bridge: &Arc<dyn UiBridge>, body: &str) -> bool {
         },
         "release" => RemoteInputCmd::ReleaseAll,
         "sas" => RemoteInputCmd::Sas,
+        "privacy" => RemoteInputCmd::PrivacyScreen {
+            enabled: json_get_bool(body, "on").unwrap_or(false),
+        },
         _ => return false,
     };
     bridge.send_remote_input(peer_id, cmd)
@@ -1301,6 +1304,17 @@ fn handle_ws_remote(stream: TcpStream, query: &str, ws_key: &str, bridge: &Arc<d
             ws_tx.shutdown();
             return false;
         }
+        if pkt.codec == 0xFE {
+            let st = match pkt.flags {
+                1 => "on",
+                2 => "unsupported",
+                _ => "off",
+            };
+            let mut msg = String::from("{\"kind\":\"privacy\",\"state\":\"");
+            msg.push_str(st);
+            msg.push_str("\"}");
+            return ws_write_frame(&ws_tx, 0x1, msg.as_bytes());
+        }
         // Binary WS Frame: 20-byte header + raw H.264 Annex-B (or JPEG) payload
         // [codec:u8, flags:u8, width:u16 LE, height:u16 LE, encode_us:u32 LE, seq:u32 LE, rtt_us:u32 LE, pad:u16]
         let mut buf = Vec::with_capacity(20 + pkt.data.len());
@@ -1365,6 +1379,13 @@ fn handle_ws_remote(stream: TcpStream, query: &str, ws_key: &str, bridge: &Arc<d
                         "sas" => {
                             bridge.send_remote_input(peer_id, RemoteInputCmd::Sas);
                         }
+                        "privacy" => {
+                            let on = json_get_bool(txt, "on").unwrap_or(false);
+                            bridge.send_remote_input(
+                                peer_id,
+                                RemoteInputCmd::PrivacyScreen { enabled: on },
+                            );
+                        }
                         "keyframe" => ctrl.request_keyframe(),
                         "reconfig" => {
                             ctrl.reconfigure(StreamConfig {
@@ -1396,6 +1417,8 @@ fn handle_ws_remote(stream: TcpStream, query: &str, ws_key: &str, bridge: &Arc<d
         }
     }
 
+    // Always turn off remote privacy curtain when viewer disconnects
+    bridge.send_remote_input(peer_id, RemoteInputCmd::PrivacyScreen { enabled: false });
     ctrl.stop();
     ws_arc.shutdown();
 }

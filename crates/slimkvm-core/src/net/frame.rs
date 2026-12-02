@@ -188,7 +188,7 @@ pub enum Message {
         ratio_u16: u16,
     },
     SpecialAction {
-        action: u8, // 1=SAS, 2=LockScreen, 3=SwitchTo, 4=SleepNotify
+        action: u8, // 1=SAS, 2=LockScreen, 3=SwitchTo, 4=SleepNotify, 5=PrivacyScreen (1=on,0=off), 6=PrivacyAck (0=off,1=on,2=unsupported)
         param: u64,
     },
     RemoteAbsMouse {

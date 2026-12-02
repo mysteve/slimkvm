@@ -1670,5 +1670,49 @@ fn test_watchdog_idle_gate_allows_system_sleep() {
     assert!(!should_send_watchdog_probe(100_000, 10_000));
 }
 
+#[test]
+fn test_privacy_screen_exclude_from_capture_lifecycle() {
+    use slimkvm::net::frame::Message;
+    use slimkvm::remote::privacy::{self, PrivacyResult};
+
+    // 1. Wire protocol round-trip for PrivacyScreen request (action=5) & Ack (action=6)
+    for (action, param) in [(5u8, 1u64), (5u8, 0u64), (6u8, 1u64), (6u8, 2u64)] {
+        let m = Message::SpecialAction { action, param };
+        let enc = m.encode();
+        let dec = Message::decode(&enc).expect("decode SpecialAction");
+        match dec {
+            Message::SpecialAction {
+                action: a,
+                param: p,
+            } => {
+                assert_eq!(a, action);
+                assert_eq!(p, param);
+            }
+            _ => panic!("unexpected decoded message"),
+        }
+    }
+
+    // 2. Live Win32 WDA_EXCLUDEFROMCAPTURE curtain probe + strict teardown verification
+    let res = privacy::set_enabled(true);
+    println!("Live Privacy Screen probe result: {res:?} is_active={}", privacy::is_active());
+    match res {
+        PrivacyResult::Active => {
+            assert!(privacy::is_active());
+            privacy::refresh_bounds();
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            assert_eq!(privacy::set_enabled(false), PrivacyResult::Off);
+            assert!(!privacy::is_active(), "Privacy curtain must tear down cleanly");
+        }
+        PrivacyResult::Unsupported => {
+            // Critical fail-safe: NEVER leave an opaque black curtain open if unsupported
+            assert!(
+                !privacy::is_active(),
+                "Unsupported host must never show privacy curtain"
+            );
+        }
+        PrivacyResult::Off => panic!("set_enabled(true) must return Active or Unsupported"),
+    }
+}
+
 
 

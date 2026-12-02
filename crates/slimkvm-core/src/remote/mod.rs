@@ -1,5 +1,6 @@
 pub mod capture;
 pub mod h264;
+pub mod privacy;
 
 use core::ffi::c_void;
 use core::ptr;

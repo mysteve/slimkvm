@@ -42,6 +42,7 @@ use crate::net::frame::{
 use crate::net::handshake::SessionKeys;
 use crate::remote::capture::ScreenCapturer;
 use crate::remote::h264::MfH264Encoder;
+use crate::remote::privacy::{self, PrivacyResult};
 use crate::sys::compress::{compress_xpress_huff, decompress_xpress_huff, should_compress_ext};
 use crate::sys::fs::File;
 use crate::sys::perf::{self, PerfSnapshot};
@@ -92,6 +93,8 @@ pub struct App {
     clip_preview: SrwLock<ClipboardPreview>,
     transfers: SrwLock<Vec<TransferRecord>>,
     next_xfer_id: AtomicU64,
+    privacy_owner: SrwLock<Option<NodeId>>,
+    active_viewer_cb: SrwLock<Option<(NodeId, Arc<dyn Fn(VideoFramePacket) -> bool + Send + Sync>)>>,
 }
 
 impl App {
@@ -153,6 +156,8 @@ impl App {
             }),
             transfers: SrwLock::new(Vec::new()),
             next_xfer_id: AtomicU64::new(1),
+            privacy_owner: SrwLock::new(None),
+            active_viewer_cb: SrwLock::new(None),
         });
 
         app.injector
@@ -696,6 +701,7 @@ impl NetHandler for App {
     }
 
     fn on_peer_disconnected(&self, peer_id: NodeId) {
+        self.clear_privacy_if_owned_by(peer_id);
         self.layout.lock().set_peer_online(peer_id, false);
         self.drop_pooled_sessions(peer_id);
         self.update_hook_neighbor_mask();
@@ -856,7 +862,7 @@ impl NetHandler for App {
                     self.switch_to_remote(next_id, edge.opposite(), ratio_u16);
                 }
             }
-            Message::SpecialAction { action, .. } => {
+            Message::SpecialAction { action, param } => {
                 if action == 4 {
                     // Peer going to sleep
                     if *self.active_target.lock() == Some(peer_id) {
@@ -870,6 +876,58 @@ impl NetHandler for App {
                     self.injector.inject_key(0x01, false, true);
                     self.injector.inject_key(0x2A, false, true);
                     self.injector.inject_key(0x1D, false, true);
+                } else if action == 5 {
+                    // Remote request to enable/disable local physical Privacy Screen
+                    if !self.is_peer_allowed_to_control_me(peer_id) {
+                        if let Some(ref net) = *self.net.lock() {
+                            net.send_ctrl(peer_id, Message::SpecialAction { action: 6, param: 0 });
+                        }
+                        return;
+                    }
+                    let ack: u64 = if param != 0 {
+                        match privacy::set_enabled(true) {
+                            PrivacyResult::Active => {
+                                *self.privacy_owner.lock() = Some(peer_id);
+                                1
+                            }
+                            PrivacyResult::Unsupported => {
+                                *self.privacy_owner.lock() = None;
+                                2
+                            }
+                            PrivacyResult::Off => {
+                                *self.privacy_owner.lock() = None;
+                                0
+                            }
+                        }
+                    } else {
+                        let mut g = self.privacy_owner.lock();
+                        if g.is_none() || *g == Some(peer_id) {
+                            *g = None;
+                            drop(g);
+                            privacy::set_enabled(false);
+                        }
+                        0
+                    };
+                    if let Some(ref net) = *self.net.lock() {
+                        net.send_ctrl(peer_id, Message::SpecialAction { action: 6, param: ack });
+                    }
+                } else if action == 6 {
+                    // Remote Privacy Screen status ack -> forward immediately to active /ws/remote viewer
+                    let cb_opt = self.active_viewer_cb.lock().clone();
+                    if let Some((v_peer, cb)) = cb_opt {
+                        if v_peer == peer_id {
+                            let _ = cb(VideoFramePacket {
+                                codec: 0xFE,
+                                flags: (param & 0xFF) as u8,
+                                width: 0,
+                                height: 0,
+                                encode_us: 0,
+                                seq: 0,
+                                rtt_us: 0,
+                                data: Vec::new(),
+                            });
+                        }
+                    }
                 }
             }
             Message::ClipOffer {
@@ -1237,6 +1295,7 @@ impl HookCallback for App {
     fn on_hotkey(&self, action: HotkeyAction) {
         match action {
             HotkeyAction::ReturnLocal => {
+                self.disable_local_privacy();
                 self.return_to_local(None);
             }
             HotkeyAction::SwitchLeft => {
@@ -1288,6 +1347,7 @@ impl HookCallback for App {
                 }
             }
             HotkeyAction::ToggleLockLocal => {
+                self.disable_local_privacy();
                 self.toggle_lock_local();
             }
         }
@@ -1763,6 +1823,7 @@ impl UiBridge for App {
     fn on_display_change(&self) {
         self.layout.lock().refresh_local_monitors();
         self.injector.refresh_desktop();
+        privacy::refresh_bounds();
         let mask = self.layout.lock().neighbor_mask(self.local_node_id);
         if let Some(ref h) = *self.hook.lock() {
             h.refresh_desktop(mask);
@@ -1784,6 +1845,7 @@ impl UiBridge for App {
     }
 
     fn on_power_suspend(&self) {
+        self.disable_local_privacy();
         self.return_to_local(None);
         self.injector.release_all();
         if let Some(ref net) = *self.net.lock() {
@@ -1802,6 +1864,7 @@ impl UiBridge for App {
     }
 
     fn on_shutdown(&self) {
+        self.disable_local_privacy();
         self.return_to_local(None);
         self.injector.release_all();
         self.injector.destroy_sw_cursor();
@@ -1910,6 +1973,10 @@ impl UiBridge for App {
             RemoteInputCmd::Sas => Message::SpecialAction {
                 action: 1,
                 param: 0,
+            },
+            RemoteInputCmd::PrivacyScreen { enabled } => Message::SpecialAction {
+                action: 5,
+                param: u64::from(enabled),
             },
         };
         let net = self.net.lock().clone();
@@ -2127,6 +2194,8 @@ impl UiBridge for App {
             stopped: stopped.clone(),
         });
 
+        *self.active_viewer_cb.lock() = Some((peer_id, on_frame.clone()));
+        let app_ref = GLOBAL_APP.lock().clone();
         let ctrl_r = ctrl.clone();
         let _ = thread::spawn(move || {
             while !stopped.load(Ordering::Acquire) {
@@ -2159,6 +2228,14 @@ impl UiBridge for App {
                     }
                 } else if matches!(msg, Message::Error { .. }) {
                     break;
+                }
+            }
+            if let Some(ref a) = app_ref {
+                let mut g = a.active_viewer_cb.lock();
+                if let Some((vp, _)) = *g {
+                    if vp == peer_id {
+                        *g = None;
+                    }
                 }
             }
             ctrl_r.stop();
@@ -2218,8 +2295,47 @@ impl RemoteStreamControl for ActiveStreamCtrl {
 impl App {
     /// Host-side low-latency push streaming loop (DXGI GPU Capture + Media Foundation H.264 MFT,
     /// with seamless fallback to GDI DIBSection and JPEG push streaming).
+    fn disable_local_privacy(&self) {
+        let owner = self.privacy_owner.lock().take();
+        if privacy::is_active() || owner.is_some() {
+            privacy::set_enabled(false);
+            if let Some(pid) = owner {
+                if let Some(ref net) = *self.net.lock() {
+                    net.send_ctrl(pid, Message::SpecialAction { action: 6, param: 0 });
+                }
+            }
+        }
+    }
+
+    fn clear_privacy_if_owned_by(&self, peer_id: NodeId) {
+        let owned = {
+            let mut g = self.privacy_owner.lock();
+            if *g == Some(peer_id) {
+                *g = None;
+                true
+            } else {
+                false
+            }
+        };
+        if owned {
+            privacy::set_enabled(false);
+            if let Some(ref net) = *self.net.lock() {
+                net.send_ctrl(peer_id, Message::SpecialAction { action: 6, param: 0 });
+            }
+        }
+    }
+
     #[inline(never)]
     fn run_video_push_stream(&self, peer_id: NodeId, session: &mut DataSession, mut cfg: StreamConfig) {
+        // Automatic safety fail-safe: always dismiss remote privacy curtain when stream ends
+        struct PrivacyStreamGuard<'a>(&'a App, NodeId);
+        impl Drop for PrivacyStreamGuard<'_> {
+            fn drop(&mut self) {
+                self.0.clear_privacy_if_owned_by(self.1);
+            }
+        }
+        let _privacy_guard = PrivacyStreamGuard(self, peer_id);
+
         // Bound TCP send buffer to prevent bufferbloat while preserving full 60 FPS throughput
         session.set_sndbuf(256 * 1024);
         session.set_timeouts(10_000, 5_000);
@@ -2302,7 +2418,9 @@ impl App {
                             force_key = false;
                         }
                         let codec_id = if enc.is_hardware { 2 } else { 1 };
-                        let flags = (pkt.is_keyframe as u8) | ((cap.is_dxgi as u8) << 1);
+                        let flags = (pkt.is_keyframe as u8)
+                            | ((cap.is_dxgi as u8) << 1)
+                            | ((privacy::is_active() as u8) << 2);
                         seq = seq.wrapping_add(1);
                         let msg = Message::VideoFrame {
                             codec: codec_id,
@@ -2342,7 +2460,7 @@ impl App {
                         seq = seq.wrapping_add(1);
                         let msg = Message::VideoFrame {
                             codec: 0,
-                            flags: 1,
+                            flags: 1 | ((privacy::is_active() as u8) << 2),
                             width: f.width,
                             height: f.height,
                             encode_us: f.encode_us,

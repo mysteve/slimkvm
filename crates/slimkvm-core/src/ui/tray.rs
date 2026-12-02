@@ -70,6 +70,7 @@ pub enum RemoteInputCmd {
     Key { scancode: u16, extended: bool, up: bool },
     ReleaseAll,
     Sas,
+    PrivacyScreen { enabled: bool },
 }
 
 #[derive(Clone)]

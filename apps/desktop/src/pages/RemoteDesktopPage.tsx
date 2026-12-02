@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   Clipboard,
+  EyeOff,
   Maximize2,
   Minimize2,
   Monitor,
@@ -11,7 +12,7 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { buildRemoteWsUrl } from "../lib/api";
+import { buildRemoteWsUrl, isTauriRuntime } from "../lib/api";
 import { SCANCODES } from "../lib/scancodes";
 import type { PairedPeer } from "../lib/types";
 import { ClipboardAssistantThread } from "../components/ClipboardAssistantThread";
@@ -71,10 +72,15 @@ export function RemoteDesktopPage({
   const [fpsCfg, setFpsCfg] = useState(60);
   const [active, setActive] = useState(false);
   const [showHud, setShowHud] = useState(true);
+  const [privacyWanted, setPrivacyWanted] = useState(false);
+  const [privacyLive, setPrivacyLive] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const [perfText, setPerfText] = useState("FPS: 0 · Enc: 0ms · 0 KB");
   const [connectedPeerName, setConnectedPeerName] = useState("-");
+
+  const isDemoMode =
+    !isTauriRuntime() && new URLSearchParams(window.location.search).get("demo") === "1";
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -83,6 +89,8 @@ export function RemoteDesktopPage({
   const decKeyRef = useRef("");
   const gotKeyRef = useRef(false);
   const activeRef = useRef(false);
+  const privacyWantedRef = useRef(false);
+  privacyWantedRef.current = privacyWanted;
   const lastMoveRef = useRef(0);
   const statsRef = useRef({
     fpsCnt: 0,
@@ -116,17 +124,38 @@ export function RemoteDesktopPage({
     wsRef.current = null;
     activeRef.current = false;
     setActive(false);
+    setPrivacyLive(false);
     onActiveChange(false, 0);
     closeDecoder();
     if (ws) {
       try {
-        if (ws.readyState === 1) ws.send(JSON.stringify({ kind: "release" }));
+        if (ws.readyState === 1) {
+          ws.send(JSON.stringify({ kind: "privacy", on: false }));
+          ws.send(JSON.stringify({ kind: "release" }));
+        }
         ws.close();
       } catch {
         // ignore
       }
     }
   }, [closeDecoder, onActiveChange]);
+
+  const togglePrivacy = useCallback(() => {
+    const next = !(privacyLive || privacyWanted);
+    setPrivacyWanted(next);
+    if (activeRef.current && wsRef.current?.readyState === 1) {
+      wsSend({ kind: "privacy", on: next });
+      return;
+    }
+    if (isDemoMode) {
+      setPrivacyLive(next);
+      onToast(t(next ? "rm_privacy_toast_on" : "rm_privacy_toast_off"));
+    } else if (next) {
+      onToast(t("rm_privacy_toast_armed"));
+    } else {
+      onToast(t("rm_privacy_toast_off"));
+    }
+  }, [isDemoMode, onToast, privacyLive, privacyWanted, t, wsSend]);
 
   const ensureDecoder = useCallback(
     (codecStr: string, w: number, h: number) => {
@@ -208,8 +237,38 @@ export function RemoteDesktopPage({
       ws.binaryType = "arraybuffer";
       wsRef.current = ws;
 
+      ws.onopen = () => {
+        if (ws === wsRef.current && privacyWantedRef.current) {
+          ws.send(JSON.stringify({ kind: "privacy", on: true }));
+        }
+      };
+
       ws.onmessage = async (ev) => {
-        if (!activeRef.current || ws !== wsRef.current || !(ev.data instanceof ArrayBuffer)) return;
+        if (!activeRef.current || ws !== wsRef.current) return;
+        if (typeof ev.data === "string") {
+          try {
+            const msg = JSON.parse(ev.data) as { kind?: string; state?: string };
+            if (msg.kind === "privacy") {
+              if (msg.state === "on") {
+                setPrivacyLive(true);
+                setPrivacyWanted(true);
+                onToast(t("rm_privacy_toast_on"));
+              } else if (msg.state === "unsupported") {
+                setPrivacyLive(false);
+                setPrivacyWanted(false);
+                onToast(t("rm_privacy_toast_unsup"));
+              } else {
+                setPrivacyLive(false);
+                setPrivacyWanted(false);
+                onToast(t("rm_privacy_toast_off"));
+              }
+            }
+          } catch {
+            // ignore malformed JSON
+          }
+          return;
+        }
+        if (!(ev.data instanceof ArrayBuffer)) return;
         if (ev.data.byteLength <= 20) return;
         const dv = new DataView(ev.data);
         const codec = dv.getUint8(0);
@@ -221,6 +280,8 @@ export function RemoteDesktopPage({
         const rttUs = dv.getUint32(14, true);
         const isKey = (flags & 1) !== 0;
         const isDxgi = (flags & 2) !== 0;
+        const isPrivacy = (flags & 4) !== 0;
+        setPrivacyLive((prev) => (prev === isPrivacy ? prev : isPrivacy));
         const payload = new Uint8Array(ev.data, 20);
 
         const st = statsRef.current;
@@ -461,6 +522,14 @@ export function RemoteDesktopPage({
               </select>
             </div>
             <div className="flex items-center gap-1 shrink-0">
+              <TooltipIconButton
+                bordered
+                active={privacyLive || privacyWanted}
+                tooltip={t("rm_privacy_tip")}
+                onClick={togglePrivacy}
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+              </TooltipIconButton>
               <TooltipIconButton bordered tooltip={t("rm_send_file")} onClick={pickFiles}>
                 <Paperclip className="w-3.5 h-3.5" />
               </TooltipIconButton>
@@ -577,15 +646,38 @@ export function RemoteDesktopPage({
               {t("rm_idle_hint")}
             </p>
             <div className="flex gap-1.5 flex-wrap justify-center mt-0.5">
-              {["DXGI · H.264 60 FPS", "AES-256-GCM", "Drag & Drop Files"].map((pill) => (
-                <span
-                  key={pill}
-                  className="text-[11px] tnum text-zinc-300 px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10"
-                >
-                  {pill}
-                </span>
-              ))}
+              {["DXGI · H.264 60 FPS", "AES-256-GCM", "Privacy Screen", "Drag & Drop Files"].map(
+                (pill) => (
+                  <span
+                    key={pill}
+                    className="text-[11px] tnum text-zinc-300 px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10"
+                  >
+                    {pill}
+                  </span>
+                )
+              )}
             </div>
+          </div>
+        )}
+
+        {/* Privacy Screen Live Status Pill */}
+        {(privacyLive || privacyWanted) && (
+          <div
+            className={cn(
+              "absolute top-3 left-3 z-10 backdrop-blur-md border rounded-full px-2.5 py-1 inline-flex items-center gap-1.5 text-[11.5px] font-medium pointer-events-none shadow-lg",
+              privacyLive
+                ? "bg-emerald-950/85 border-emerald-400/35 text-emerald-200"
+                : "bg-zinc-950/78 border-white/15 text-zinc-200"
+            )}
+          >
+            <span
+              className={cn(
+                "w-1.5 h-1.5 rounded-full shrink-0",
+                privacyLive ? "bg-emerald-400 aui-dot-pulse" : "bg-zinc-400"
+              )}
+            />
+            <EyeOff className="w-3.5 h-3.5 shrink-0" />
+            <span>{privacyLive ? t("rm_privacy_on") : t("rm_privacy_armed")}</span>
           </div>
         )}
 
@@ -597,6 +689,18 @@ export function RemoteDesktopPage({
               <span className="font-semibold truncate">{connectedPeerName}</span>
             </div>
             <div className="w-px h-3.5 bg-white/15 mx-0.5 shrink-0" />
+            <button
+              onClick={togglePrivacy}
+              className={cn(
+                "h-[26px] px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer transition-colors",
+                privacyLive
+                  ? "bg-emerald-500/25 text-emerald-200 hover:bg-emerald-500/35"
+                  : "text-zinc-200 hover:bg-white/15 hover:text-white"
+              )}
+            >
+              <EyeOff className="w-3 h-3" />
+              <span>{privacyLive ? t("rm_privacy_on") : t("rm_privacy")}</span>
+            </button>
             <button
               onClick={pickFiles}
               className="h-[26px] px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] text-zinc-200 hover:bg-white/15 hover:text-white cursor-pointer"
