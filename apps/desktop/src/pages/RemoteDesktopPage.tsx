@@ -559,17 +559,14 @@ export function RemoteDesktopPage({
     <div className={cn("aui-page-enter", isFullscreen && "h-full w-full")}>
       {!isFullscreen && (
         <>
-          <div className="flex items-start justify-between gap-3 mb-3.5 flex-wrap">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
-                <MonitorPlay className="w-[18px] h-[18px] stroke-[1.8]" />
+          <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-[9px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+                <MonitorPlay className="w-4 h-4 stroke-[1.8]" />
               </div>
-              <div className="min-w-0">
-                <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
-                  {t("rm_title")}
-                </h2>
-                <p className="text-[12.5px] text-[var(--aui-muted)] mt-1">{t("rm_sub")}</p>
-              </div>
+              <h2 className="text-[17px] font-semibold tracking-[-0.02em] leading-none truncate">
+                {t("rm_title")}
+              </h2>
             </div>
             <div className="flex items-center gap-2">
               <Button onClick={onToggleFullscreen}>
@@ -694,7 +691,7 @@ export function RemoteDesktopPage({
           "relative bg-[#09090b] overflow-hidden flex items-center justify-center outline-none",
           isFullscreen
             ? "w-screen h-screen rounded-none border-none"
-            : "min-h-[380px] h-[calc(100vh-236px)] rounded-xl border border-[var(--aui-border-strong)]",
+            : "min-h-[380px] h-[calc(100vh-212px)] rounded-xl border border-[var(--aui-border-strong)]",
           dropActive && "ring-2 ring-inset ring-[var(--aui-info)]"
         )}
       >
@@ -769,21 +766,9 @@ export function RemoteDesktopPage({
               <Monitor className="w-6 h-6" />
             </div>
             <div className="text-[14px] font-semibold text-zinc-100">{t("rm_empty_title")}</div>
-            <p className="text-[12.5px] text-zinc-400 max-w-[490px] leading-relaxed">
+            <p className="text-[12px] text-zinc-400 max-w-[420px] leading-relaxed">
               {t("rm_idle_hint")}
             </p>
-            <div className="flex gap-1.5 flex-wrap justify-center mt-0.5">
-              {["DXGI · H.264 60 FPS", "AES-256-GCM", "Privacy Screen", "Drag & Drop Files"].map(
-                (pill) => (
-                  <span
-                    key={pill}
-                    className="text-[11px] tnum text-zinc-300 px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10"
-                  >
-                    {pill}
-                  </span>
-                )
-              )}
-            </div>
           </div>
         )}
 

@@ -69,17 +69,14 @@ export function TopologyPage({
 
   return (
     <div className="aui-page-enter">
-      <div className="flex items-start justify-between gap-3 mb-3.5 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
-            <LayoutGrid className="w-[18px] h-[18px] stroke-[1.8]" />
+      <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-[9px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+            <LayoutGrid className="w-4 h-4 stroke-[1.8]" />
           </div>
-          <div className="min-w-0">
-            <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
-              {t("layout_title")}
-            </h2>
-            <p className="text-[12.5px] text-[var(--aui-muted)] mt-1">{t("layout_sub")}</p>
-          </div>
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] leading-none truncate">
+            {t("layout_title")}
+          </h2>
         </div>
         <div className="flex items-center gap-2">
           {dirty && <Badge tone="warn">{t("unsaved")}</Badge>}
@@ -263,7 +260,6 @@ export function TopologyPage({
       <Modal
         open={!!renameTarget}
         title={t("rename_title")}
-        subtitle={t("rename_sub")}
         onClose={() => setRenameTarget(null)}
         footer={
           <>

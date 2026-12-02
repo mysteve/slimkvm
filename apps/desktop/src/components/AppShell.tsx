@@ -165,19 +165,11 @@ export function AppShell({
               <MonitorSmartphone className="w-4 h-4 stroke-[2]" />
             </div>
             {!collapsed && (
-              <div data-tauri-drag-region className="min-w-0 flex flex-col">
-                <div
-                  data-tauri-drag-region
-                  className="text-[14px] font-semibold tracking-[-0.02em] leading-tight"
-                >
-                  SlimKVM
-                </div>
-                <div
-                  data-tauri-drag-region
-                  className="text-[11px] text-[var(--aui-muted)] leading-tight mt-0.5 truncate"
-                >
-                  Tauri v2 · Encrypted
-                </div>
+              <div
+                data-tauri-drag-region
+                className="min-w-0 text-[15px] font-semibold tracking-[-0.02em] leading-none truncate"
+              >
+                SlimKVM
               </div>
             )}
           </div>

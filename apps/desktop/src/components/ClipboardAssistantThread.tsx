@@ -8,7 +8,7 @@ import {
   useLocalRuntime,
   type ChatModelAdapter,
 } from "@assistant-ui/react";
-import { ArrowUp, Check, Copy, Lock, Send } from "lucide-react";
+import { ArrowUp, Check, Copy, Send } from "lucide-react";
 import type { PairedPeer } from "../lib/types";
 import { cn } from "./ui/Primitives";
 
@@ -139,7 +139,7 @@ export function ClipboardAssistantThread({
           />
           <div className="mt-2 pt-2 border-t border-[var(--aui-border)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
-              {showPeerSelector && onTargetPeerChange ? (
+              {showPeerSelector && onTargetPeerChange && (
                 <select
                   value={targetPeerId}
                   onChange={(e) => onTargetPeerChange(e.target.value)}
@@ -154,11 +154,6 @@ export function ClipboardAssistantThread({
                       </option>
                     ))}
                 </select>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] text-[var(--aui-muted)] tnum">
-                  <Lock className="w-3 h-3" />
-                  AES-256-GCM
-                </span>
               )}
               <span className="text-[11px] text-[var(--aui-muted)] tnum">Enter ↵</span>
             </div>

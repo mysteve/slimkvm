@@ -28,7 +28,7 @@ let cachedBackend: BackendInfo | null = null;
 // Interactive preview fallback used ONLY when explicitly viewing Vite dev with ?demo=1
 let demoTick = 0;
 let demoLang = "zh";
-let demoClip = "https://github.com/assistant-ui/assistant-ui\nSlimKVM Tauri v2 + assistant-ui 剪贴板实时同步测试";
+let demoClip = "https://github.com/mysteve/slimkvm\nSlimKVM 跨设备剪贴板实时同步示例";
 const demoState: AppState = {
   local_node_id: "a4f9c2817e30b6d1f0529e4c83a1d722",
   local_name: "Workstation-Main",

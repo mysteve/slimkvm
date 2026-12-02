@@ -56,17 +56,14 @@ export function TransferClipboardPage({
 
   return (
     <div className="aui-page-enter">
-      <div className="flex items-start justify-between gap-3 mb-3.5 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
-            <Upload className="w-[18px] h-[18px] stroke-[1.8]" />
+      <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-[9px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+            <Upload className="w-4 h-4 stroke-[1.8]" />
           </div>
-          <div className="min-w-0">
-            <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
-              {t("tf_title")}
-            </h2>
-            <p className="text-[12.5px] text-[var(--aui-muted)] mt-1">{t("tf_sub")}</p>
-          </div>
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] leading-none truncate">
+            {t("tf_title")}
+          </h2>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Button onClick={() => onAction("dl_copy")}>
@@ -132,7 +129,6 @@ export function TransferClipboardPage({
               <Upload className="w-4.5 h-4.5" />
             </div>
             <div className="font-semibold text-[var(--aui-fg)] text-[13px]">{t("drop_hint")}</div>
-            <div className="text-[11.5px] max-w-[320px]">{t("drop_sub")}</div>
           </div>
 
           <input
@@ -263,9 +259,8 @@ export function TransferClipboardPage({
             </div>
           </div>
 
-          <div className="text-[12px] font-medium mb-1.5 flex items-center justify-between">
+          <div className="text-[12px] font-medium mb-1.5">
             <span>{t("clip_stream_title")}</span>
-            <span className="text-[10.5px] text-[var(--aui-muted)] tnum">assistant-ui</span>
           </div>
           <ClipboardAssistantThread
             peers={peers}

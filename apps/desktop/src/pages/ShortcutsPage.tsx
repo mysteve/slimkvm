@@ -27,16 +27,13 @@ export function ShortcutsPage({ state, onToast, t }: ShortcutsPageProps) {
 
   return (
     <div className="aui-page-enter">
-      <div className="flex items-center gap-3 mb-3.5">
-        <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
-          <Keyboard className="w-[18px] h-[18px] stroke-[1.8]" />
+      <div className="flex items-center gap-2.5 mb-3">
+        <div className="w-8 h-8 rounded-[9px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+          <Keyboard className="w-4 h-4 stroke-[1.8]" />
         </div>
-        <div className="min-w-0">
-          <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
-            {t("hk_title")}
-          </h2>
-          <p className="text-[12.5px] text-[var(--aui-muted)] mt-1">{t("hk_sub")}</p>
-        </div>
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] leading-none truncate">
+          {t("hk_title")}
+        </h2>
       </div>
 
       <Card>

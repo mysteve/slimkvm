@@ -136,17 +136,14 @@ export function PerformancePage({
 
   return (
     <div className="aui-page-enter">
-      <div className="flex items-start justify-between gap-3 mb-3.5 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-[10px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
-            <Activity className="w-[18px] h-[18px] stroke-[1.8]" />
+      <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-[9px] border border-[var(--aui-border)] bg-[var(--aui-surface)] text-[var(--aui-fg)] grid place-items-center shrink-0 shadow-2xs">
+            <Activity className="w-4 h-4 stroke-[1.8]" />
           </div>
-          <div className="min-w-0">
-            <h2 className="text-[18px] font-semibold tracking-[-0.025em] leading-tight">
-              {t("pf_title")}
-            </h2>
-            <p className="text-[12.5px] text-[var(--aui-muted)] mt-1">{t("pf_sub")}</p>
-          </div>
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] leading-none truncate">
+            {t("pf_title")}
+          </h2>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[12px] text-[var(--aui-muted)]">{t("pf_compare")}</span>
@@ -216,7 +213,6 @@ export function PerformancePage({
         <div className="min-w-0 bg-[var(--aui-bg)] border border-[var(--aui-border)] hover:border-[var(--aui-border-strong)] rounded-xl px-3.5 pt-3 pb-2.5 shadow-2xs flex flex-col transition-colors">
           <div className="flex items-center justify-between gap-1.5 text-[11.5px] font-medium text-[var(--aui-muted)] whitespace-nowrap">
             <span className="truncate">{t("pf_net")}</span>
-            <Badge tone="ok">AES-GCM</Badge>
           </div>
           <div className="text-[23px] font-bold tracking-[-0.03em] leading-tight mt-1.5 mb-0.5 tnum">
             {fmtBytes((L?.net_tx_bps || 0) + (L?.net_rx_bps || 0))}/s

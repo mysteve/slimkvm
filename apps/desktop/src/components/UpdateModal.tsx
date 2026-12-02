@@ -55,7 +55,6 @@ export function UpdateModal({
     <Modal
       open={open}
       title={t("upd_modal_title")}
-      subtitle={t("upd_modal_sub")}
       onClose={() => {
         if (!updating) onClose();
       }}
