@@ -119,6 +119,10 @@ fn on_slimkvm_shutdown() {
 }
 
 fn main() {
+    // Enable Per-Monitor V2 DPI awareness before spawning the Win32 core thread or creating any
+    // windows/hooks so virtual desktop bounds match `WH_MOUSE_LL` physical coordinates 1:1.
+    slimkvm::sys::win::enable_per_monitor_dpi_awareness();
+
     // Enforce single instance across standalone & Tauri builds
     let (_single_guard, already_exists) = NamedMutex::create("Local\\SlimKVM");
     if already_exists {

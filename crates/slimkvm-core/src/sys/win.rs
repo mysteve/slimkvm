@@ -21,6 +21,10 @@ use windows_sys::Win32::System::SystemInformation::{
     GetLocalTime, GetSystemTimeAsFileTime, GetTickCount64,
 };
 use windows_sys::Win32::System::WindowsProgramming::GetComputerNameW;
+use windows_sys::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+    SetProcessDpiAwarenessContext,
+};
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, SM_MOUSEPRESENT, SW_SHOWNORMAL,
@@ -276,6 +280,20 @@ pub fn set_display_required(active: bool) {
 
 pub fn has_physical_mouse() -> bool {
     unsafe { GetSystemMetrics(SM_MOUSEPRESENT) != 0 }
+}
+
+/// Ensure the process runs under Per-Monitor V2 DPI awareness before any Win32 window,
+/// virtual desktop metric, or low-level mouse hook is initialized.
+/// Without this, hosts that embed `slimkvm-core` without a PerMonitorV2 manifest (such as
+/// Tauri v2 initializing DPI awareness later on its UI thread) cache DPI-virtualized screen
+/// dimensions (e.g. 1536x864 on 1920x1080@125%) while `WH_MOUSE_LL` delivers physical
+/// coordinates, triggering phantom edge hits and snapping the cursor back to screen center.
+pub fn enable_per_monitor_dpi_awareness() {
+    unsafe {
+        if SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) == 0 {
+            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
+        }
+    }
 }
 
 /// Protect secrets (X25519 private key) using Windows DPAPI tied to current user.

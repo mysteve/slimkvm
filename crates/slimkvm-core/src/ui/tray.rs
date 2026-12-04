@@ -15,7 +15,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     MF_STRING, MF_UNCHECKED, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PBT_APMSUSPEND,
     PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SendMessageW,
     SetForegroundWindow, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TrackPopupMenu, WM_APP, WM_COMMAND,
-    WM_DESTROY, WM_DISPLAYCHANGE, WM_LBUTTONDBLCLK, WM_POWERBROADCAST, WM_RBUTTONUP, WNDCLASSEXW,
+    WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_LBUTTONDBLCLK, WM_POWERBROADCAST,
+    WM_RBUTTONUP, WNDCLASSEXW,
 };
 
 use crate::clip::image::CapturedScreenFrame;
@@ -600,7 +601,7 @@ unsafe extern "system" fn tray_wndproc(
             }
             return 0;
         }
-        WM_DISPLAYCHANGE => {
+        WM_DISPLAYCHANGE | WM_DPICHANGED => {
             let bridge = TRAY_STATE.lock().bridge.clone();
             if let Some(b) = bridge {
                 b.on_display_change();

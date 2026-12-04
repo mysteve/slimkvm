@@ -99,6 +99,7 @@ pub struct App {
 
 impl App {
     pub fn init() -> Option<Arc<Self>> {
+        win::enable_per_monitor_dpi_awareness();
         perf::init_perf_clock();
         let cfg = Config::load();
         log::set_level(cfg.options.log_level);
@@ -271,7 +272,7 @@ impl App {
     fn update_hook_neighbor_mask(&self) {
         let mask = self.layout.lock().neighbor_mask(self.local_node_id);
         if let Some(ref h) = *self.hook.lock() {
-            h.set_neighbor_mask(mask);
+            h.refresh_desktop(mask);
         }
     }
 

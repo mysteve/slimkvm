@@ -10,7 +10,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{
-    OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    GetCurrentThreadId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput, VK_CONTROL, VK_MENU,
@@ -19,15 +19,16 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetWindowRect,
-    GetWindowThreadProcessId, HHOOK, HWND_MESSAGE, HWND_TOPMOST, KBDLLHOOKSTRUCT, LLKHF_EXTENDED,
-    LWA_ALPHA, MSG, MSLLHOOKSTRUCT, PostMessageW, PostQuitMessage, RegisterClassExW, SW_HIDE,
-    SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetCursor, SetCursorPos, SetForegroundWindow,
-    SetLayeredWindowAttributes, SetTimer, SetWindowPos, SetWindowsHookExW, ShowWindow,
-    TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_APP, WM_INPUT,
-    WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
-    WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR,
-    WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    GetWindowThreadProcessId, HHOOK, HTCLIENT, HWND_MESSAGE, HWND_TOPMOST, KBDLLHOOKSTRUCT,
+    LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, LWA_ALPHA, MSG, MSLLHOOKSTRUCT, PostMessageW,
+    PostQuitMessage, RegisterClassExW, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    SetCursor, SetCursorPos, SetForegroundWindow, SetLayeredWindowAttributes, SetTimer,
+    SetWindowPos, SetWindowsHookExW, ShowWindow, TranslateMessage, UnhookWindowsHookEx,
+    WH_KEYBOARD_LL, WH_MOUSE_LL, WM_APP, WM_ERASEBKGND, WM_INPUT, WM_KEYDOWN, WM_KEYUP,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_NCHITTEST, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SYSKEYDOWN,
+    WM_SYSKEYUP, WM_TIMER, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_LAYERED,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 use crate::input::edge::EdgeDetector;
@@ -57,6 +58,57 @@ const IDT_HOOK_WATCHDOG: usize = 1;
 /// Windows' idle timer, display turn-off, sleep, and hibernation work unimpeded.
 pub const WATCHDOG_IDLE_CUTOFF_MS: u64 = 15_000;
 
+/// Minimum accumulated physical mouse movement (Manhattan pixels) on a remotely
+/// controlled machine required to trigger Local Priority Yield, filtering out
+/// optical-sensor micro-jitter and desk vibrations while keeping intentional grabs instant.
+pub const LOCAL_YIELD_MOVE_PX: i32 = 24;
+pub const LOCAL_YIELD_WINDOW_MS: u64 = 500;
+
+pub struct LocalYieldTracker {
+    last_pos: Option<(i32, i32)>,
+    accum_px: i32,
+    last_ms: u64,
+}
+
+impl LocalYieldTracker {
+    pub const fn new() -> Self {
+        Self {
+            last_pos: None,
+            accum_px: 0,
+            last_ms: 0,
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.last_pos = None;
+        self.accum_px = 0;
+        self.last_ms = 0;
+    }
+
+    pub fn record_injected_pos(&mut self, x: i32, y: i32) {
+        self.last_pos = Some((x, y));
+        self.accum_px = 0;
+    }
+
+    pub fn on_physical_move(&mut self, x: i32, y: i32, now_ms: u64) -> bool {
+        if self.last_ms != 0 && now_ms.saturating_sub(self.last_ms) > LOCAL_YIELD_WINDOW_MS {
+            self.accum_px = 0;
+        }
+        self.last_ms = now_ms;
+        if let Some((px, py)) = self.last_pos {
+            let dist = (x - px).abs().saturating_add((y - py).abs());
+            self.accum_px = self.accum_px.saturating_add(dist);
+        }
+        self.last_pos = Some((x, y));
+        if self.accum_px >= LOCAL_YIELD_MOVE_PX {
+            self.reset();
+            true
+        } else {
+            false
+        }
+    }
+}
+
 pub fn should_send_watchdog_probe(now_ms: u64, last_real_input_ms: u64) -> bool {
     last_real_input_ms != 0 && now_ms.saturating_sub(last_real_input_ms) < WATCHDOG_IDLE_CUTOFF_MS
 }
@@ -74,16 +126,19 @@ static HOOK_MODE: AtomicU8 = AtomicU8::new(MODE_LOCAL);
 static HOOK_PAUSED: AtomicBool = AtomicBool::new(false);
 static HOOK_LOCKED_LOCAL: AtomicBool = AtomicBool::new(false);
 static HOOK_RAW_MODE: AtomicBool = AtomicBool::new(false);
+static HOOK_FORCE_RAW_DELTA: AtomicBool = AtomicBool::new(false);
 static HOOK_REMOTE_CONTROLLING_US: AtomicBool = AtomicBool::new(false);
 static HOOK_CENTER_X: AtomicI32 = AtomicI32::new(960);
 static HOOK_CENTER_Y: AtomicI32 = AtomicI32::new(540);
 static HOOK_EDGE_MOD_VK: AtomicU32 = AtomicU32::new(0);
 static HOOK_MSG_HWND: AtomicU32 = AtomicU32::new(0); // low32 check; full HWND stored in MSG_HWND_PTR
+static HOOK_THREAD_ID: AtomicU32 = AtomicU32::new(0);
 static PROBE_SEEN: AtomicU32 = AtomicU32::new(0);
 static LAST_REAL_INPUT_MS: AtomicU64 = AtomicU64::new(0);
 
 static RING: SpscRing = SpscRing::new();
 static EDGE_DET: SrwLock<EdgeDetector> = SrwLock::new(EdgeDetector::new());
+static YIELD_TRACKER: SrwLock<LocalYieldTracker> = SrwLock::new(LocalYieldTracker::new());
 static HOOK_SETTINGS: SrwLock<HookRuntimeConfig> = SrwLock::new(HookRuntimeConfig::const_default());
 static CALLBACK_SLOT: SrwLock<Option<Arc<dyn HookCallback>>> = SrwLock::new(None);
 static RING_WAKE: SrwLock<Option<Arc<Event>>> = SrwLock::new(None);
@@ -212,6 +267,7 @@ impl HookController {
     }
 
     pub fn set_remote_controlling_us(&self, active: bool) {
+        YIELD_TRACKER.lock().reset();
         HOOK_REMOTE_CONTROLLING_US.store(active, Ordering::Release);
     }
 
@@ -220,6 +276,11 @@ impl HookController {
     }
 
     pub fn enter_remote(&self) {
+        let cur_tid = unsafe { GetCurrentThreadId() };
+        if cur_tid != 0 && cur_tid == HOOK_THREAD_ID.load(Ordering::Acquire) {
+            enter_remote_on_hook_thread();
+            return;
+        }
         let hwnd = *MSG_HWND_PTR.lock() as HWND;
         if !hwnd.is_null() {
             unsafe { PostMessageW(hwnd, WM_HOOK_ENTER_REMOTE, 0, 0) };
@@ -227,6 +288,11 @@ impl HookController {
     }
 
     pub fn leave_remote(&self, restore_pos: Option<(i32, i32)>) {
+        let cur_tid = unsafe { GetCurrentThreadId() };
+        if cur_tid != 0 && cur_tid == HOOK_THREAD_ID.load(Ordering::Acquire) {
+            leave_remote_on_hook_thread(restore_pos);
+            return;
+        }
         let hwnd = *MSG_HWND_PTR.lock() as HWND;
         if !hwnd.is_null() {
             let (wp, lp) = match restore_pos {
@@ -289,6 +355,7 @@ fn uninstall_hooks(mh: usize, kh: usize) {
 }
 
 fn run_hook_thread(_stop: Arc<AtomicBool>) {
+    HOOK_THREAD_ID.store(unsafe { GetCurrentThreadId() }, Ordering::Release);
     let hinst = unsafe { GetModuleHandleW(ptr::null()) };
 
     // Register cursor-hiding 32x32 layered window class (hCursor = NULL, NO WS_EX_TRANSPARENT!)
@@ -384,6 +451,7 @@ fn run_hook_thread(_stop: Arc<AtomicBool>) {
     }
     *MSG_HWND_PTR.lock() = 0;
     HOOK_MSG_HWND.store(0, Ordering::Release);
+    HOOK_THREAD_ID.store(0, Ordering::Release);
 }
 
 unsafe extern "system" fn hide_wndproc(
@@ -392,9 +460,18 @@ unsafe extern "system" fn hide_wndproc(
     wp: WPARAM,
     lp: LPARAM,
 ) -> LRESULT {
-    if msg == WM_SETCURSOR {
-        unsafe { SetCursor(ptr::null_mut()) };
-        return 1;
+    match msg {
+        WM_SETCURSOR => {
+            unsafe { SetCursor(ptr::null_mut()) };
+            return 1;
+        }
+        WM_NCHITTEST => {
+            return HTCLIENT as LRESULT;
+        }
+        WM_ERASEBKGND => {
+            return 1;
+        }
+        _ => {}
     }
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
 }
@@ -408,7 +485,8 @@ unsafe extern "system" fn hook_msg_wndproc(
     match msg {
         WM_INPUT => {
             if HOOK_MODE.load(Ordering::Relaxed) == MODE_REMOTE
-                && HOOK_RAW_MODE.load(Ordering::Relaxed)
+                && (HOOK_RAW_MODE.load(Ordering::Relaxed)
+                    || HOOK_FORCE_RAW_DELTA.load(Ordering::Relaxed))
             {
                 if let Some((dx, dy)) = read_raw_mouse_delta(lp) {
                     RING.push(InputEvent::MouseMove {
@@ -539,15 +617,18 @@ unsafe extern "system" fn hook_msg_wndproc(
 }
 
 fn enter_remote_on_hook_thread() {
+    if HOOK_MODE.load(Ordering::Acquire) == MODE_REMOTE {
+        return;
+    }
     let cfg = HOOK_SETTINGS.lock().clone();
+    let desktop = virtual_desktop_rect();
+    EDGE_DET.lock().desktop = desktop;
+
     let (cx, cy) = if cfg.cursor_hide_edge_fallback {
-        let d = virtual_desktop_rect();
-        (d.right() - 1, d.y)
+        (desktop.right() - 1, desktop.y)
     } else {
         primary_screen_center()
     };
-    HOOK_CENTER_X.store(cx, Ordering::Relaxed);
-    HOOK_CENTER_Y.store(cy, Ordering::Relaxed);
 
     unsafe {
         if let Some(ref mut st) = *THREAD_STATE.lock() {
@@ -599,9 +680,29 @@ fn enter_remote_on_hook_thread() {
                         SetForegroundWindow(hh);
                     }
                 }
+                // Jog by 1px before settling at (cx, cy) so Windows reliably delivers WM_SETCURSOR
+                // to hide_hwnd even if the cursor was already near (cx, cy).
+                let jog_x = if cx + 1 < desktop.right() { cx + 1 } else { cx - 1 };
+                SetCursorPos(jog_x, cy);
             }
             SetCursorPos(cx, cy);
         }
+
+        // Read back the actual parked cursor position so delta math never drifts even if
+        // SetCursorPos was constrained by ClipCursor or UIPI. If the parked cursor sits on
+        // a virtual desktop boundary (or edge fallback is active), switch to Raw Input deltas
+        // because Windows clamps WH_MOUSE_LL coordinates at screen edges.
+        let mut actual = POINT { x: cx, y: cy };
+        if GetCursorPos(&mut actual) == 0 {
+            actual = POINT { x: cx, y: cy };
+        }
+        HOOK_CENTER_X.store(actual.x, Ordering::Relaxed);
+        HOOK_CENTER_Y.store(actual.y, Ordering::Relaxed);
+        let on_boundary = actual.x <= desktop.x
+            || actual.x >= desktop.right() - 1
+            || actual.y <= desktop.y
+            || actual.y >= desktop.bottom() - 1;
+        HOOK_FORCE_RAW_DELTA.store(cfg.cursor_hide_edge_fallback || on_boundary, Ordering::Release);
     }
     RING.clear();
     HOOK_MODE.store(MODE_REMOTE, Ordering::Release);
@@ -609,8 +710,13 @@ fn enter_remote_on_hook_thread() {
 
 fn leave_remote_on_hook_thread(restore_pos: Option<(i32, i32)>) {
     HOOK_MODE.store(MODE_LOCAL, Ordering::Release);
+    HOOK_FORCE_RAW_DELTA.store(false, Ordering::Release);
     RING.clear();
-    EDGE_DET.lock().set_cooldown(win::tick_ms(), 120);
+    {
+        let mut det = EDGE_DET.lock();
+        det.desktop = virtual_desktop_rect();
+        det.set_cooldown(win::tick_ms(), 120);
+    }
     unsafe {
         if let Some(ref mut st) = *THREAD_STATE.lock() {
             if st.hide_hwnd != 0 {
@@ -637,6 +743,9 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
     // Pass through our own injected events (and calibrate absolute position on WM_MOUSEMOVE)
     if m.dwExtraInfo == SLIMKVM_MAGIC {
         if wp as u32 == WM_MOUSEMOVE {
+            if HOOK_REMOTE_CONTROLLING_US.load(Ordering::Relaxed) {
+                YIELD_TRACKER.lock().record_injected_pos(m.pt.x, m.pt.y);
+            }
             if let Some(cb) = CALLBACK_SLOT.lock().as_ref() {
                 cb.on_self_injected_cursor(m.pt.x, m.pt.y);
             }
@@ -644,13 +753,27 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wp, lp) };
     }
 
+    let is_injected = (m.flags & LLMHF_INJECTED) != 0;
+    let now = win::tick_ms();
+
     // Record real physical mouse input timestamp so watchdog pauses cleanly when idle
-    LAST_REAL_INPUT_MS.store(win::tick_ms(), Ordering::Relaxed);
+    if !is_injected {
+        LAST_REAL_INPUT_MS.store(now, Ordering::Relaxed);
+    }
 
     // Local physical input while being controlled remotely -> Local Priority Yield (Section 12 #4)
-    if HOOK_REMOTE_CONTROLLING_US.load(Ordering::Relaxed) {
-        HOOK_REMOTE_CONTROLLING_US.store(false, Ordering::Release);
-        post_to_hook(WM_HOOK_LOCAL_YIELD, 0, 0);
+    // Ignore unrelated synthetic/injected mouse events and optical-sensor micro-jitter (< 24px).
+    if !is_injected && HOOK_REMOTE_CONTROLLING_US.load(Ordering::Relaxed) {
+        let should_yield = if wp as u32 == WM_MOUSEMOVE {
+            YIELD_TRACKER.lock().on_physical_move(m.pt.x, m.pt.y, now)
+        } else {
+            YIELD_TRACKER.lock().reset();
+            true
+        };
+        if should_yield {
+            HOOK_REMOTE_CONTROLLING_US.store(false, Ordering::Release);
+            post_to_hook(WM_HOOK_LOCAL_YIELD, 0, 0);
+        }
     }
 
     if HOOK_MODE.load(Ordering::Relaxed) == MODE_LOCAL {
@@ -660,8 +783,14 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
         {
             let mod_vk = HOOK_EDGE_MOD_VK.load(Ordering::Relaxed) as u16;
             let mod_ok = is_vk_down(mod_vk);
-            let now = win::tick_ms();
-            let hit = EDGE_DET.lock().check(m.pt.x, m.pt.y, now, mod_ok);
+            let hit = {
+                let mut det = EDGE_DET.lock();
+                let res = det.check(m.pt.x, m.pt.y, now, mod_ok);
+                if res.is_some() {
+                    det.set_cooldown(now, 150);
+                }
+                res
+            };
             if let Some((edge, ratio)) = hit {
                 post_to_hook(WM_HOOK_EDGE_HIT, edge as usize, ratio as isize);
             }
@@ -672,8 +801,11 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
     // REMOTE mode: enqueue to lock-free SPSC ring & swallow (return 1)
     let ev = match wp as u32 {
         WM_MOUSEMOVE => {
-            if HOOK_RAW_MODE.load(Ordering::Relaxed) {
-                None // Raw Input WM_INPUT handles relative deltas in raw mode
+            if is_injected
+                || HOOK_RAW_MODE.load(Ordering::Relaxed)
+                || HOOK_FORCE_RAW_DELTA.load(Ordering::Relaxed)
+            {
+                None // Raw Input WM_INPUT handles relative deltas; ignore synthetic moves
             } else {
                 let cx = HOOK_CENTER_X.load(Ordering::Relaxed);
                 let cy = HOOK_CENTER_Y.load(Ordering::Relaxed);
@@ -741,9 +873,13 @@ unsafe extern "system" fn kbd_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
     }
 
     // Record real physical keyboard input timestamp so watchdog pauses cleanly when idle
-    LAST_REAL_INPUT_MS.store(win::tick_ms(), Ordering::Relaxed);
+    let is_injected = (k.flags & LLKHF_INJECTED) != 0;
+    if !is_injected {
+        LAST_REAL_INPUT_MS.store(win::tick_ms(), Ordering::Relaxed);
+    }
 
-    if HOOK_REMOTE_CONTROLLING_US.load(Ordering::Relaxed) {
+    if !is_injected && HOOK_REMOTE_CONTROLLING_US.load(Ordering::Relaxed) {
+        YIELD_TRACKER.lock().reset();
         HOOK_REMOTE_CONTROLLING_US.store(false, Ordering::Release);
         post_to_hook(WM_HOOK_LOCAL_YIELD, 0, 0);
     }

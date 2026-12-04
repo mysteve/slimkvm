@@ -30,11 +30,19 @@ use crate::sys::{win, wstr};
 
 const XBUTTON1_DATA: u32 = 0x0001;
 const XBUTTON2_DATA: u32 = 0x0002;
+pub const ENTRY_BOUNCE_GRACE_MS: u64 = 120;
+pub const EDGE_HIT_COOLDOWN_MS: u64 = 150;
+const INJECT_IDLE_SYNC_MS: u64 = 40;
 
 struct InjectInner {
     cur_x: i32,
     cur_y: i32,
     move_count: u32,
+    in_flight_abs: u32,
+    last_inject_ms: u64,
+    entry_edge: Option<Edge>,
+    entry_grace_until_ms: u64,
+    edge_hit_cooldown_until_ms: u64,
     relative_mode: bool,
     pressed: PressedState,
     desktop: DesktopRect,
@@ -57,6 +65,11 @@ impl Injector {
                 cur_x: pt.x,
                 cur_y: pt.y,
                 move_count: 0,
+                in_flight_abs: 0,
+                last_inject_ms: 0,
+                entry_edge: None,
+                entry_grace_until_ms: 0,
+                edge_hit_cooldown_until_ms: 0,
                 relative_mode: false,
                 pressed: PressedState::new(),
                 desktop: virtual_desktop_rect(),
@@ -84,14 +97,24 @@ impl Injector {
     }
 
     /// Called from low-level mouse hook when it observes our own `SLIMKVM_MAGIC` absolute move,
-    /// keeping cached `cur_x/cur_y` free of 65535-normalization rounding drift (Section 4.4).
+    /// syncing `cur_x/cur_y` to OS-clamped coordinates (e.g. L-shaped multi-monitor setups) only
+    /// once no newer injected moves are still in flight, preventing stale callbacks from
+    /// rubber-banding rapid mouse bursts backward.
     pub fn on_self_injected_pos(&self, x: i32, y: i32) {
         if !self.controlled.load(Ordering::Relaxed) {
             return;
         }
+        let now = win::tick_ms();
         let mut inner = self.inner.lock();
-        inner.cur_x = x;
-        inner.cur_y = y;
+        if now.saturating_sub(inner.last_inject_ms) >= INJECT_IDLE_SYNC_MS {
+            inner.in_flight_abs = 0;
+        } else {
+            inner.in_flight_abs = inner.in_flight_abs.saturating_sub(1);
+        }
+        if inner.in_flight_abs == 0 {
+            inner.cur_x = x;
+            inner.cur_y = y;
+        }
     }
 
     pub fn inject_enter(
@@ -105,12 +128,18 @@ impl Injector {
     ) {
         let desktop = virtual_desktop_rect();
         let (x, y) = map_edge_entry(edge, ratio_u16, proportional, pixel_offset_y, desktop);
+        let now = win::tick_ms();
         {
             let mut inner = self.inner.lock();
             inner.desktop = desktop;
             inner.cur_x = x;
             inner.cur_y = y;
             inner.move_count = 0;
+            inner.in_flight_abs = 1;
+            inner.last_inject_ms = now;
+            inner.entry_edge = Some(edge);
+            inner.entry_grace_until_ms = now.saturating_add(ENTRY_BOUNCE_GRACE_MS);
+            inner.edge_hit_cooldown_until_ms = 0;
             inner.relative_mode = relative_mode;
         }
         self.controlled.store(true, Ordering::Release);
@@ -122,6 +151,7 @@ impl Injector {
 
     /// Inject mouse movement. Returns `Some((edge, ratio))` if cursor crossed out to a neighbor.
     pub fn inject_move(&self, dx: i32, dy: i32, neighbor_mask: u8) -> Option<(Edge, u16)> {
+        let now = win::tick_ms();
         let mut inner = self.inner.lock();
         let d = inner.desktop;
 
@@ -131,7 +161,16 @@ impl Injector {
             unsafe { GetCursorPos(&mut pt) };
             let predicted_x = pt.x + dx;
             let predicted_y = pt.y + dy;
-            if let Some(hit) = detect_outside(predicted_x, predicted_y, d, neighbor_mask) {
+            if let Some(hit) = check_target_edge_exit(
+                predicted_x,
+                predicted_y,
+                d,
+                neighbor_mask,
+                now,
+                inner.entry_edge,
+                inner.entry_grace_until_ms,
+                &mut inner.edge_hit_cooldown_until_ms,
+            ) {
                 return Some(hit);
             }
             send_mouse_rel(dx, dy);
@@ -145,8 +184,12 @@ impl Injector {
         }
 
         // Default absolute injection (avoids double mouse acceleration per Section 4.4).
+        // Only resync from GetCursorPos after an idle pause so rapid bursts never read back
+        // a lagging cursor coordinate.
         inner.move_count = inner.move_count.wrapping_add(1);
-        if inner.move_count % 64 == 0 {
+        if inner.move_count % 64 == 0
+            && now.saturating_sub(inner.last_inject_ms) >= INJECT_IDLE_SYNC_MS
+        {
             let mut pt = POINT { x: 0, y: 0 };
             if unsafe { GetCursorPos(&mut pt) } != 0 {
                 inner.cur_x = pt.x;
@@ -156,7 +199,16 @@ impl Injector {
 
         let nx = inner.cur_x + dx;
         let ny = inner.cur_y + dy;
-        if let Some(hit) = detect_outside(nx, ny, d, neighbor_mask) {
+        if let Some(hit) = check_target_edge_exit(
+            nx,
+            ny,
+            d,
+            neighbor_mask,
+            now,
+            inner.entry_edge,
+            inner.entry_grace_until_ms,
+            &mut inner.edge_hit_cooldown_until_ms,
+        ) {
             return Some(hit);
         }
 
@@ -164,6 +216,8 @@ impl Injector {
         let clamped_y = ny.clamp(d.y, d.bottom() - 1);
         inner.cur_x = clamped_x;
         inner.cur_y = clamped_y;
+        inner.in_flight_abs = inner.in_flight_abs.saturating_add(1);
+        inner.last_inject_ms = now;
         drop(inner);
 
         send_mouse_abs(clamped_x, clamped_y, d);
@@ -221,6 +275,8 @@ impl Injector {
             inner.desktop = desktop;
             inner.cur_x = x;
             inner.cur_y = y;
+            inner.in_flight_abs = 1;
+            inner.last_inject_ms = win::tick_ms();
         }
         self.controlled.store(true, Ordering::Release);
         win::set_display_required(true);
@@ -232,6 +288,10 @@ impl Injector {
     pub fn release_all(&self) {
         let (keys, buttons) = {
             let mut inner = self.inner.lock();
+            inner.in_flight_abs = 0;
+            inner.entry_edge = None;
+            inner.entry_grace_until_ms = 0;
+            inner.edge_hit_cooldown_until_ms = 0;
             (
                 inner.pressed.take_all_pressed_keys(),
                 inner.pressed.take_all_pressed_buttons(),
@@ -303,11 +363,45 @@ fn detect_outside(x: i32, y: i32, d: DesktopRect, neighbor_mask: u8) -> Option<(
     }
 }
 
+/// Evaluate whether an injected move crossed out of the target desktop into a neighbor,
+/// applying a brief grace window on the entry edge (preventing immediate wobble bounce-back)
+/// and throttling duplicate `EdgeHit` reports while `Leave` is in flight.
+#[allow(clippy::too_many_arguments)]
+pub fn check_target_edge_exit(
+    x: i32,
+    y: i32,
+    d: DesktopRect,
+    neighbor_mask: u8,
+    now_ms: u64,
+    entry_edge: Option<Edge>,
+    entry_grace_until_ms: u64,
+    edge_hit_cooldown_until_ms: &mut u64,
+) -> Option<(Edge, u16)> {
+    let (hit_edge, ratio) = detect_outside(x, y, d, neighbor_mask)?;
+    if now_ms < *edge_hit_cooldown_until_ms {
+        return None;
+    }
+    if entry_edge == Some(hit_edge) && now_ms < entry_grace_until_ms {
+        return None;
+    }
+    *edge_hit_cooldown_until_ms = now_ms.saturating_add(EDGE_HIT_COOLDOWN_MS);
+    Some((hit_edge, ratio))
+}
+
+/// Exact pixel-centered normalization onto Win32 `MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK`
+/// `[0..=65535]`, guaranteeing exact pixel round-trip across `(nx * w) >> 16` without off-by-one drift.
+pub fn abs_mouse_norm(x: i32, y: i32, d: DesktopRect) -> (i32, i32) {
+    let w = d.w.max(1) as i64;
+    let h = d.h.max(1) as i64;
+    let rx = (x - d.x).clamp(0, d.w.max(1) - 1) as i64;
+    let ry = (y - d.y).clamp(0, d.h.max(1) - 1) as i64;
+    let nx = (((rx * 2 + 1) * 65536) / (w * 2)).clamp(0, 65535) as i32;
+    let ny = (((ry * 2 + 1) * 65536) / (h * 2)).clamp(0, 65535) as i32;
+    (nx, ny)
+}
+
 pub fn send_mouse_abs(x: i32, y: i32, d: DesktopRect) {
-    let w_span = (d.w - 1).max(1) as i64;
-    let h_span = (d.h - 1).max(1) as i64;
-    let nx = ((((x - d.x) as i64 * 65535) + (w_span / 2)) / w_span).clamp(0, 65535) as i32;
-    let ny = ((((y - d.y) as i64 * 65535) + (h_span / 2)) / h_span).clamp(0, 65535) as i32;
+    let (nx, ny) = abs_mouse_norm(x, y, d);
     let mut inp: INPUT = unsafe { core::mem::zeroed() };
     inp.r#type = INPUT_MOUSE;
     inp.Anonymous = INPUT_0 {

@@ -1714,5 +1714,83 @@ fn test_privacy_screen_exclude_from_capture_lifecycle() {
     }
 }
 
+#[test]
+fn test_cross_screen_mouse_norm_bounce_and_yield_guards() {
+    use slimkvm::input::hook::{LOCAL_YIELD_MOVE_PX, LOCAL_YIELD_WINDOW_MS, LocalYieldTracker};
+    use slimkvm::input::inject::{
+        EDGE_HIT_COOLDOWN_MS, ENTRY_BOUNCE_GRACE_MS, abs_mouse_norm, check_target_edge_exit,
+    };
 
+    // 1. Exact pixel-centered absolute mouse normalization across standard, 4K, and negative-origin multi-monitor desktops
+    let rects = [
+        DesktopRect { x: 0, y: 0, w: 1920, h: 1080 },
+        DesktopRect { x: 0, y: 0, w: 3840, h: 2160 },
+        DesktopRect { x: -1920, y: 0, w: 3840, h: 1080 },
+    ];
+    for d in rects {
+        for sample_x in [d.x, d.x + 1, d.x + 2, d.x + d.w / 2, d.right() - 2, d.right() - 1] {
+            for sample_y in [d.y, d.y + 1, d.y + 2, d.y + d.h / 2, d.bottom() - 2, d.bottom() - 1] {
+                let (nx, ny) = abs_mouse_norm(sample_x, sample_y, d);
+                assert!((0..=65535).contains(&nx));
+                assert!((0..=65535).contains(&ny));
+                let back_x = d.x + ((nx as i64 * d.w as i64) >> 16) as i32;
+                let back_y = d.y + ((ny as i64 * d.h as i64) >> 16) as i32;
+                assert_eq!(back_x, sample_x, "x round-trip mismatch for rect w={}", d.w);
+                assert_eq!(back_y, sample_y, "y round-trip mismatch for rect h={}", d.h);
+            }
+        }
+    }
+
+    // 2. Entry-edge bounce-back grace window & duplicate EdgeHit throttling
+    let d = DesktopRect { x: 0, y: 0, w: 1920, h: 1080 };
+    let mask_lr = (1 << 0) | (1 << 1); // Left + Right neighbors
+    let mut cd = 0u64;
+    let enter_ms = 1_000u64;
+    let grace_until = enter_ms + ENTRY_BOUNCE_GRACE_MS;
+
+    // Tiny wobble back across the entry edge during grace period must be suppressed
+    assert!(
+        check_target_edge_exit(-2, 540, d, mask_lr, enter_ms + 20, Some(Edge::Left), grace_until, &mut cd)
+            .is_none()
+    );
+    // Crossing out the opposite edge (3-PC chaining) still works immediately during entry grace
+    let mut cd_chain = 0u64;
+    assert!(matches!(
+        check_target_edge_exit(1925, 540, d, mask_lr, enter_ms + 20, Some(Edge::Left), grace_until, &mut cd_chain),
+        Some((Edge::Right, _))
+    ));
+    // Once grace expires, returning out the entry edge succeeds once and throttles immediate duplicates
+    assert!(matches!(
+        check_target_edge_exit(-2, 540, d, mask_lr, grace_until, Some(Edge::Left), grace_until, &mut cd),
+        Some((Edge::Left, _))
+    ));
+    assert!(
+        check_target_edge_exit(-5, 540, d, mask_lr, grace_until + 10, Some(Edge::Left), grace_until, &mut cd)
+            .is_none()
+    );
+    assert!(matches!(
+        check_target_edge_exit(
+            -5,
+            540,
+            d,
+            mask_lr,
+            grace_until + EDGE_HIT_COOLDOWN_MS,
+            Some(Edge::Left),
+            grace_until,
+            &mut cd
+        ),
+        Some((Edge::Left, _))
+    ));
+
+    // 3. Local Priority Yield filters micro-jitter (< 24px) but triggers immediately on real mouse grab
+    let mut tracker = LocalYieldTracker::new();
+    tracker.record_injected_pos(500, 500);
+    // Optical sensor micro-jitter around (500, 500) must NOT abort remote control
+    assert!(!tracker.on_physical_move(502, 500, 1000));
+    assert!(!tracker.on_physical_move(500, 501, 1010));
+    // Quiet window resets accumulation
+    assert!(!tracker.on_physical_move(505, 500, 1010 + LOCAL_YIELD_WINDOW_MS + 10));
+    // Intentional human drag >= LOCAL_YIELD_MOVE_PX yields cleanly
+    assert!(tracker.on_physical_move(505 + LOCAL_YIELD_MOVE_PX, 500, 1010 + LOCAL_YIELD_WINDOW_MS + 20));
+}
 
